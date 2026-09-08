@@ -1,0 +1,113 @@
+# Agent instructions for leadnum
+
+## Project documents
+
+Read the relevant documents before proposing or making changes:
+
+* [README.md](README.md) introduces the project for users.
+* [SPEC.md](docs/SPEC.md) is the draft program specification, including
+  unresolved decisions.
+* [syntax.md](docs/syntax.md) is authoritative for acceptable filenames
+  to rename, number matching, and canonical output.
+* [LICENSE.txt](LICENSE.txt) contains the authoritative 2-Clause BSD
+  licensing text.  Preserve its plain-text format.
+
+The specification is still a draft.  Do not silently choose behaviour
+for its open decisions or resolve contradictory requirements in code.
+Ask the project owner when a change depends on such a decision.
+
+## Documentation audiences
+
+Keep `README.md` focused on end users: availability, installation,
+usage, system requirements, help, and licensing.  Describe planned
+features honestly until they are implemented and verified.
+
+Keep implementation constraints, build policies, linking requirements,
+and unresolved design decisions in `docs/SPEC.md`.  Keep contributor and
+agent workflow guidance in this file.  Do not add maintainer planning
+or historical-document bookkeeping to the user-facing README.
+
+When verified build and installation commands become available, put
+user instructions in the README and development procedures here.
+
+## Project skills and documentation style
+
+Read and follow the project's [document standards][document-standards]
+before writing or editing documentation.  If the skill is unavailable
+through the skill loader, read its `SKILL.md` file directly.
+
+In particular:
+
+* Use British spelling, subject to the exceptions in that skill.
+* Use two spaces between sentences on the same line.
+* Begin every sentence with a capital letter.  Rephrase a sentence that
+  would otherwise start with a lower-case proper noun or identifier.
+* Wrap prose at 72 characters, subject to the skill's exceptions.
+* Prefer readability as plain text over rendered appearance.
+* Avoid unnecessary emphasis.  Use underscores for italicised titles.
+
+Keep detailed documentation conventions in the skill rather than
+expanding this summary into a separate, competing style guide.
+
+## Implementation constraints
+
+Use C17.  GNU make is primarily assumed, but the Makefile must also work
+with BSD make and must use only POSIX make features.  Do not use GNU
+make or BSD make extensions.  Do not introduce CMake, Autoconf, or
+Automake.  Consult `docs/SPEC.md` for platform, compiler,
+static-linking, and deliverable requirements.
+
+Program-generated messages must be in English regardless of the user or
+system locale.  Use British spelling and two spaces between sentences.
+Prefer `licensing` where applicable.  When a noun is needed,
+`license` may use that spelling with any capitalisation.  Do not alter
+user-supplied pathnames or other quoted user input to follow these
+language rules.
+The `license` exception applies only to that word; apply the normal
+British-spelling rule to other words ending in `-ense` or `-ence`.
+
+Require statically linked executables for FreeBSD, NetBSD, OpenBSD,
+Linux, and Windows.  Cygwin builds may dynamically depend on
+`cygwin1.dll` and Windows system DLLs.  Native Windows and MSYS2 builds
+may dynamically depend only on Windows system DLLs; all other
+dependencies must be statically linked.  Prefer static linking on macOS
+where feasible.
+The minimum versions are FreeBSD 14.4, NetBSD 9.5, OpenBSD 5.7,
+macOS Sonoma, and Windows 10.  Target popular Linux distributions
+with kernel 4.18 or later: RHEL 8 or later, Debian 11 or later,
+Ubuntu 22.04 or later, Arch Linux, and their descendants.  Support
+Debian and Arch Linux families with or without systemd; do not
+introduce a systemd dependency.  Consult the specification's
+open packaging decisions before choosing platform runtime dependencies.
+
+Read and follow the [suckless coding style][coding-style] when writing
+or modifying source code and tests.  Apply the project-specific
+language and portability precedence in
+[SPEC.md](docs/SPEC.md#coding-standard):
+use C17 and do not assume POSIX facilities on every target.
+Documentation remains subject to the document standards above.
+
+For non-trivial design changes, present options and their trade-offs,
+then obtain the project owner's explicit decision before implementing.
+Keep changes focused and avoid unrelated stylistic rewrites.
+
+## Verification and reporting
+
+The project currently has no implementation, makefile, or test suite.
+Do not describe proposed commands as verified build or test procedures.
+Update this section with actual commands when those facilities exist.
+
+For documentation changes:
+
+* Check relative links and documentation formatting.
+* Keep user-facing examples consistent with the number syntax.
+* Distinguish intended targets from tested platform support.
+* Preserve the distinction between settled requirements and questions.
+
+For future implementation changes, run the relevant available builds
+and tests.  Exercise rename operations only on disposable test files,
+not on the user's working files.  Report the commands run, their
+results, and anything that could not be verified.
+
+[document-standards]: .agents/skills/document-standards/SKILL.md
+[coding-style]: https://suckless.org/coding_style/

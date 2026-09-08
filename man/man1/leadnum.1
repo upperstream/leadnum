@@ -1,0 +1,390 @@
+.Dd September 8, 2026
+.Dt LEADNUM 1
+.Os leadnum
+.Sh NAME
+.Nm leadnum
+.Nd normalise leading numeric filename components
+.Sh SYNOPSIS
+.Nm
+.Op Fl kv
+.Op Cm --
+.Ar file ...
+.Nm
+.Op Fl kv
+.Fl f Ar list
+.Nm
+.Op Fl hHLV
+.Sh DESCRIPTION
+The
+.Nm
+utility renames files by converting a leading numeric filename component
+into its canonical form.
+It does not modify file contents.
+.Pp
+This draft manual describes intended behaviour.
+There is no working executable or verified installation procedure yet.
+.Pp
+The canonical form consists of an unpadded numeric form written with
+ASCII digits, followed by one ASCII space and the unchanged remainder
+of the filename.
+Decimal full stops and range hyphens are retained.
+For example:
+.Bd -literal -offset indent
+③．third_section.txt -> 3 third_section.txt
+(3-5) articles.txt -> 3-5 articles.txt
+.Ed
+.Pp
+The
+.Sx FILENAME SYNTAX
+section below summarises the syntax of acceptable numeric form.
+The remaining behaviour follows
+.Pa docs/SPEC.md .
+.Pp
+The input files are selected either as positional
+.Ar file
+arguments or through one
+.Fl f
+or
+.Fl -file
+option.
+These selection forms cannot be combined.
+The list option cannot be repeated.
+.Pp
+Options are parsed before positional filenames.
+Parsing stops at
+.Cm --
+or at the first positional argument.
+Arguments after that point are filenames even when they begin with a
+hyphen.
+.Pp
+With no arguments,
+.Nm
+prints help and exits successfully.
+.Sh OPTIONS
+.Bl -tag -width Ds
+.It Fl f Ar list , Fl -file Ar list
+Read pathnames from
+.Ar list .
+The value
+.Sq -
+selects standard input.
+.It Fl H , Fl h , Fl -help
+Print help and exit with status 0.
+.It Fl k , Fl -keep-going
+Continue normal file processing after errors.
+The final status is the status of the first error encountered.
+The entry-list limit and allocation failure represented by status 11
+occur before processing and cannot be continued.
+.It Fl L , Fl -licence , Fl -license
+Print licensing text and exit with status 0.
+.It Fl V , Fl -version
+Print version information and exit with status 0.
+.It Fl v , Fl -verbose
+Print each completed rename to standard output in the format described
+in
+.Sx OUTPUT .
+.El
+.Pp
+The informational options take precedence in this order: help, version,
+and licensing.
+They suppress normal file processing.
+An informational option also takes precedence over invalid options and
+invalid option parameters, so those errors are not reported.
+This precedence applies only to options recognised before option parsing
+stops.
+An informational-looking argument after that point is a filename.
+.Sh FILENAME LISTS
+A filename list is encoded in UTF-8 and contains one pathname per
+non-comment line.
+One UTF-8 byte order mark at the beginning of the list is silently
+ignored.
+A line whose first character is
+.Sq #
+is a comment and is silently ignored.
+Leading whitespace does not turn a line into a comment.
+Empty and whitespace-only lines are also silently ignored.
+.Pp
+LF, CR, and CRLF terminate lines on every platform.
+CRLF is one terminator rather than two.
+A final unterminated line is processed normally.
+Line terminators are not part of pathnames.
+These rules apply both to list files and to standard input selected with
+.Fl f Cm - .
+.Pp
+At most 1024 positional arguments or filename-list entries may be
+supplied before deduplication.
+Exceeding the limit or failing to allocate the entry list causes an
+error before any rename is attempted.
+.Sh FILENAME SYNTAX
+A matching filename begins with a number token, an optional separator,
+and a non-empty remainder.
+The remainder includes the filename extension and is otherwise left
+unchanged.
+The longest valid numeric prefix wins.
+If more than one parse remains, a wrapped digit run takes precedence
+over a bare digit run, followed by the longest permitted separator.
+.Pp
+A digit run contains one or more digits from exactly one of these
+scripts:
+.Bl -bullet -compact
+.It
+ASCII digits U+0030 through U+0039.
+.It
+Fullwidth digits U+FF10 through U+FF19.
+.El
+Leading zeroes are discarded.
+A run containing only zeroes becomes
+.Sq 0 .
+Mixed ASCII and fullwidth runs do not match.
+.Pp
+A decimal number consists of a digit run, ASCII full stop, and a second
+digit run.
+A range consists of a digit run, ASCII hyphen-minus, and a second digit
+run.
+Decimal and range punctuation is retained in canonical output.
+Each digit run is converted to unpadded ASCII digits.
+.Pp
+The following single-character Arabic numeral forms are accepted
+according to their numeric values:
+.Bl -bullet -compact
+.It
+Circled 1 through 20, U+2460 through U+2473.
+.It
+Circled 0, U+24EA.
+.It
+Circled 21 through 35, U+3251 through U+325F.
+.It
+Circled 36 through 50, U+32B1 through U+32BF.
+.It
+Parenthesised 1 through 20, U+2474 through U+2487.
+.It
+Number followed by full stop, 1 through 20, U+2488 through U+249B.
+.It
+Double circled 1 through 10, U+24F5 through U+24FE.
+.It
+Negative circled 0, U+24FF.
+.It
+Dingbat negative circled 1 through 10, U+2776 through U+277F.
+.It
+Dingbat circled sans-serif 1 through 10, U+2780 through U+2789.
+.It
+Dingbat negative sans-serif 1 through 10, U+278A through U+2793.
+.It
+Negative circled 11 through 20, U+24EB through U+24F4.
+.El
+These Unicode 9.0 code points and values are authoritative.
+Unicode-library classification does not add accepted forms.
+A single-character form is the whole number token and cannot be extended
+with additional digits.
+.Pp
+A digit run, decimal, or range may be enclosed by one matching pair:
+.Bl -column -offset indent "Opening" "Closing"
+.It Sy Opening Ta Sy Closing
+.It ( Ta )
+.It （ Ta ）
+.It [ Ta ]
+.It ［ Ta ］
+.It 【 Ta 】
+.It 〔 Ta 〕
+.El
+The pair contains only the numeric form and no spaces.
+Single-character numeric forms cannot take another wrapper.
+A trailing ASCII or fullwidth closing parenthesis after an otherwise
+valid numeric form is removed in canonical output.
+.Pp
+An optional separator is empty, one accepted whitespace character, one
+accepted punctuation character, or one accepted punctuation character
+followed by one accepted whitespace character.
+The accepted whitespace characters are U+0020, U+00A0, and U+3000.
+The accepted punctuation characters are:
+.Bd -literal -offset indent
+\&. ． 。 、 ・ - － — – _ : ：
+.Ed
+A separator cannot contain two punctuation marks or two whitespace
+characters.
+The single-character number-plus-full-stop forms cannot take an
+additional ASCII or fullwidth full stop, but may take a space.
+.Pp
+The following forms do not match:
+.Bl -bullet -compact
+.It
+Roman numerals.
+.It
+Kanji and Hangzhou numerals.
+.It
+Ranges using other range punctuation as one number, such as
+.Sq 3〜5 .
+.It
+Prefixes such as
+.Sq 第3 ,
+.Sq No.3 ,
+.Sq #3 ,
+and
+.Sq n.3 .
+.It
+Mixed ASCII and fullwidth digit runs.
+.It
+ASCII digit runs immediately followed by ordinal prose, such as
+.Sq 3rd
+or
+.Sq 3rd.\&
+.It
+Wrappers containing inner spaces.
+.It
+Superscript or subscript digits.
+.El
+.Sh PATH HANDLING
+Relative pathnames are interpreted from the working directory in which
+.Nm
+was invoked.
+A pathname read from a filename list is not relative to the directory
+that contains the list.
+.Pp
+For internal identity, a pathname is converted into absolute path form.
+This resolves dot components and dereferences symbolic links in
+intermediate directory components while preserving a final symbolic
+link as the rename target.
+Alternative paths through a directory symlink therefore deduplicate to
+one absolute pathname.
+.Pp
+Absolute pathnames are compared case-sensitively in C-locale byte order,
+regardless of filesystem case sensitivity or the current locale.
+After the entry list has been built and checked against its limit,
+entries are sorted in this order and adjacent duplicates are silently
+removed.
+The remaining entries are processed in that order.
+Different absolute pathnames remain distinct even if they are hard links
+to the same file.
+.Sh FILE HANDLING
+Regular files and symbolic links are eligible for renaming.
+A final symbolic link is renamed without being dereferenced, and its
+target is unchanged regardless of what it references.
+Directories supplied as positional arguments, list entries, or the list
+file itself fail.
+Special files, files marked hidden by filesystem mode or attributes,
+files already in canonical form, and files without a matching numeric
+prefix are successfully skipped with one warning each.
+A dotfile does not match because its leading dot precedes any numeric
+part.
+.Pp
+If the canonical destination exists as a symbolic link,
+.Nm leadnum
+replaces that link entry with the source.
+The replaced link's target is not renamed or modified.
+If the destination exists as a regular file, it is not overwritten and
+the operation fails.
+Other existing destination types are not overwritten and fail.
+Any other error during rename operation also fails.
+.Pp
+If distinct inputs produce the same destination, the type left by the
+first successful rename determines the outcome of the next attempt.
+A regular file prevents the next rename; a symbolic link is replaced.
+.Pp
+Completed renames are not rolled back after a later error.
+Without
+.Fl k
+or
+.Fl -keep-going ,
+processing stops at the first error.
+.Sh OUTPUT
+A completed rename prints nothing by default.
+With
+.Fl v
+or
+.Fl -verbose ,
+one line is written to standard output for each completed rename:
+.Bd -literal -offset indent
+renamed: "old" -> "new"
+.Ed
+Skipped files do not produce this line.
+They still produce their required warnings, regardless of verbose mode.
+No other successful-operation output is produced.
+.Pp
+Errors and warnings are written to standard error in these general
+forms:
+.Bd -literal -offset indent
+leadnum: ERROR: message
+leadnum: WARN: message
+.Ed
+.Sh EXIT STATUS
+.Bl -tag -width Ds
+.It 0
+All specified files were handled successfully.
+This is also the status for informational options and help displayed
+when invoked without arguments.
+.It 1
+The
+.Xr rename 3
+function reported an error, or the destination existed as neither a
+regular file nor a symbolic link.
+.It 2
+A specified file did not exist.
+.It 11
+The entry list exceeded 1024 entries or its memory allocation failed.
+.It 13
+The canonical destination already existed as a regular file.
+.It 21
+A positional argument, filename-list entry, or list file named a
+directory where a regular file was expected.
+.It 22
+Positional filenames and
+.Fl f
+were combined, or
+.Fl f
+was repeated.
+.It 34
+A numeric filename value was too large to represent.
+.It 42
+A filename could not be decoded or converted for the platform rename
+API.
+.It 255
+An option was invalid, or a valid option had an invalid parameter.
+.El
+.Pp
+Warnings do not change the exit status.
+With
+.Fl k
+or
+.Fl -keep-going ,
+processing continues and the final status is that of the first error.
+Status 11 cannot be continued because it occurs before file processing.
+.Sh EXAMPLES
+These examples illustrate intended usage, not verified execution.
+.Pp
+Rename two specified files:
+.Bd -literal -offset indent
+leadnum '③．third_section.txt' '03 notes.txt'
+.Ed
+.Pp
+Treat a leading-hyphen argument as a filename:
+.Bd -literal -offset indent
+leadnum -- '-3 notes.txt'
+.Ed
+This filename has no matching numeric prefix and is skipped with a
+warning.
+.Pp
+Read a filename list from a file:
+.Bd -literal -offset indent
+leadnum --file filenames.txt
+.Ed
+.Pp
+Read a filename list from standard input:
+.Bd -literal -offset indent
+leadnum -f -
+.Ed
+.Pp
+Process regular files below a directory with
+.Xr find 1 :
+.Bd -literal -offset indent
+find directory -type f -print | leadnum -f -
+.Ed
+The list format cannot represent pathnames containing CR or LF.
+The 1024-entry limit still applies to this pipeline.
+.Sh LICENSING
+The program is provided under the 2-Clause BSD license.
+The authoritative licensing text is distributed in
+.Pa LICENSE.txt .
+.Sh CAVEATS
+Specific diagnostic wording and escaping of quotes, control characters,
+and ambiguous filename bytes in output remain unspecified.
+Version numbering and the contents of version output are also pending.
