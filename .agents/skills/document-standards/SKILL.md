@@ -1,17 +1,18 @@
 ---
 name: document-standards
-description: Standards to follow when writing a documentation text file.
+description: Apply documentation and commit-message formatting rules.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
-Here is the list of standards for documentation text files:
+Apply these standards when writing documentation text files or
+composing commit-message prose:
 
 * Use two spaces after a full stop, except for source files of manual
   pages.  Since documentation text files are intended to be printed
   using monospace font, "double spaces are no longer necessary in
   computer era" rule cannot be applied.
-* Begin every documentation sentence with a capital letter.  If a
+* Begin every prose sentence with a capital letter.  If a
   lower-case proper noun or identifier would begin a sentence, rephrase
   the sentence instead of changing the name's spelling.  For example,
   prefer "The `printf` function returns the number of characters..."
@@ -44,6 +45,14 @@ Here is the list of standards for documentation text files:
 
       Example 2: This is an example of fair tone expression.
 
+## Commit messages
+
+Apply these prose and spelling rules to commit-message subjects and
+bodies.  Use readable plain text; Markdown-specific rules apply only
+when Markdown is used.  Load [vcs-commit-message-standards][commits]
+for structure, commit types, imperative wording, and subject limits.
+
+[commits]: ../vcs-commit-message-standards/SKILL.md
 [Daring Fireball]: https://daringfireball.net/projects/markdown/syntax#philosophy
   "Daring Fireball: Markdown Syntax Documentation"
 [GFM]: https://github.github.com/gfm/ "GitHub Flavored Markdown Spec"

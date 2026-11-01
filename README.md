@@ -251,9 +251,19 @@ provide:
   self-tests.
 * `make dist`: create the source-distribution tarball.
 
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) for contribution guidance.  Follow the
+[document standards](.agents/skills/document-standards/SKILL.md),
+[commit-message standards][commits], and
+[attribution rules][attribution] when preparing changes.
+
 ## Licence
 
 The project uses the 2-Clause BSD license.
 See [LICENSE.txt](LICENSE.txt) for the full licensing text.
 
 Copyright (c) 2026 Upperstream.
+
+[commits]: .agents/skills/vcs-commit-message-standards/SKILL.md
+[attribution]: .agents/skills/vcs-commit-message-attribution/SKILL.md
