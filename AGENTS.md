@@ -71,6 +71,11 @@ make or BSD make extensions.  Do not introduce CMake, Autoconf, or
 Automake.  Consult `docs/SPEC.md` for platform, compiler,
 static-linking, and deliverable requirements.
 
+Use MSYS2 as the build environment for native Windows executables,
+not as a separate runtime target.  Follow the toolchain and
+architecture assignments in `docs/SPEC.md`.  Native executables
+must not depend on `msys-2.0.dll` or `cygwin1.dll`.
+
 Program-generated messages must be in English regardless of the user or
 system locale.  Use British spelling and two spaces between sentences.
 Prefer `licensing` where applicable.  When a noun is needed,
@@ -80,19 +85,25 @@ language rules.
 The `license` exception applies only to that word; apply the normal
 British-spelling rule to other words ending in `-ense` or `-ence`.
 
-Require statically linked executables for FreeBSD, NetBSD, OpenBSD,
-Linux, and Windows.  Cygwin builds may dynamically depend on
-`cygwin1.dll` and Windows system DLLs.  Native Windows and MSYS2 builds
-may dynamically depend only on Windows system DLLs; all other
-dependencies must be statically linked.  Prefer static linking on macOS
-where feasible.
-The minimum versions are FreeBSD 14.4, NetBSD 9.5, OpenBSD 5.7,
-macOS Sonoma, and Windows 10.  Target popular Linux distributions
-with kernel 4.18 or later: RHEL 8 or later, Debian 11 or later,
-Ubuntu 22.04 or later, Arch Linux, and their descendants.  Support
-Debian and Arch Linux families with or without systemd; do not
-introduce a systemd dependency.  Consult the specification's
-open packaging decisions before choosing platform runtime dependencies.
+Require fully statically linked executables for FreeBSD, NetBSD,
+OpenBSD, and Linux.  Native Windows builds may dynamically depend
+only on Windows system DLLs, including the built-in UCRT.  Cygwin
+builds may additionally depend on `cygwin1.dll`.  All other Windows
+dependencies, including compiler support libraries, must be static.
+On macOS, dynamically link Apple system libraries and statically
+link all non-system dependencies.  Do not pursue fully static macOS
+executables.  Verify actual dependency lists before claiming that
+a build complies with these policies.
+The minimum versions are FreeBSD 14.4, NetBSD 10.0, OpenBSD 6.4,
+macOS Sonoma, and Windows 10 version 1809.  Target popular Linux
+distributions with kernel 4.18 or later: RHEL 8 or later, Debian 11
+or later, Ubuntu 22.04 or later, Arch Linux, and their descendants.
+Support Debian and Arch Linux families with or without systemd; do
+not introduce a systemd dependency.  Follow the architecture coverage
+and compiler-version policy in `docs/SPEC.md`; official Arch Linux
+coverage is x86_64, with alternate-init support referring to
+derivatives.  Consult the specification's open packaging decisions
+before choosing platform runtime dependencies.
 
 Read and follow the [suckless coding style][coding-style] when writing
 or modifying source code and tests.  Apply the project-specific
@@ -107,9 +118,12 @@ Keep changes focused and avoid unrelated stylistic rewrites.
 
 ## Verification and reporting
 
-The project currently has no implementation, makefile, or test suite.
-Do not describe proposed commands as verified build or test procedures.
-Update this section with actual commands when those facilities exist.
+The tracked project currently has no program implementation, Makefile,
+or test suite.  An untracked Makefile, `src/license.c`, and
+`tools/license.awk` provide experimental licensing-text generation only;
+their acceptance or removal remains pending.  Do not describe proposed
+commands as verified build or test procedures.  Update this section
+with actual commands when the project build and test facilities exist.
 
 For documentation changes:
 

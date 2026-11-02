@@ -1,4 +1,4 @@
-.Dd September 8, 2026
+.Dd October 29, 2026
 .Dt LEADNUM 1
 .Os leadnum
 .Sh NAME
@@ -36,8 +36,8 @@ For example:
 .Pp
 The
 .Sx FILENAME SYNTAX
-section below summarises the syntax of acceptable numeric form.
-The remaining behaviour follows
+section below summarises the syntax of acceptable numeric forms.
+The remaining behaviour follows the source-tree specification,
 .Pa docs/SPEC.md .
 .Pp
 The input files are selected either as positional
@@ -50,31 +50,84 @@ option.
 These selection forms cannot be combined.
 The list option cannot be repeated.
 .Pp
-Options are parsed before positional filenames.
+All options are parsed before positional filenames.
+Long and short options obey the same stopping rules.
 Parsing stops at
 .Cm --
 or at the first positional argument.
-Arguments after that point are filenames even when they begin with a
-hyphen.
+Parsing does not resume after that point.
+All remaining arguments are filenames, even if they look like options.
+Informational options have no exception to this rule.
+.Pp
+Long-option names must be exact; abbreviations are not accepted.
+An empty value in
+.Ql --file=
+is invalid.
+Options taking no value reject any
+.Sq =
+suffix, including an empty one.
+For example,
+.Ql --help=yes
+and
+.Ql --help=
+are invalid parameters, not help requests.
+These errors have status 255 unless a valid informational option
+takes precedence.
+.Pp
+Without informational output, report only the first command-line
+syntax error, before checking selection-mode conflicts.
+With valid syntax, reject a repeated list-file option first, then
+mixed selection modes, then absence of any input selection.
+Selection errors have status 22.
+Invocations such as
+.Ql leadnum -v
+or
+.Ql leadnum --
+without an input selection are errors.
 .Pp
 With no arguments,
 .Nm
 prints help and exits successfully.
+.Pp
+Supplied POSIX pathnames, including Cygwin pathnames, must be valid
+UTF-8.
+This includes positional filenames and the list-file pathname.
+Native Windows filename arguments must be valid UTF-16, without
+unpaired surrogates.
+Malformed sequences are rejected, not replaced.
+Non-UTF-8 POSIX filenames are not supported.
+.Pp
+Validate pathnames before filesystem access but after selecting any
+informational output.
+Invalid encoding gives status 42.
+Without
+.Fl k
+or
+.Fl -keep-going ,
+an invalid positional pathname stops the invocation.
+With either option, skip that entry and remember the first error.
+An invalid list-file pathname is fatal even with these options.
 .Sh OPTIONS
 .Bl -tag -width Ds
-.It Fl f Ar list , Fl -file Ar list
+.It Fl f Ar list , Fl -file Ns = Ns Ar list
 Read pathnames from
 .Ar list .
+The long form requires
+.Sq =
+between the option name and its value in one argument;
+it does not consume the next argument as its value.
+The short form accepts an attached or separate value.
 The value
 .Sq -
 selects standard input.
 .It Fl H , Fl h , Fl -help
 Print help and exit with status 0.
 .It Fl k , Fl -keep-going
-Continue normal file processing after errors.
+Continue normal file processing after entry-specific, non-fatal errors.
 The final status is the status of the first error encountered.
-The entry-list limit and allocation failure represented by status 11
-occur before processing and cannot be continued.
+The entry-list limit, invalid list-file pathname encoding, list-file
+open or read failure, output-write or output-flush failure, and any
+allocation failure cannot be continued.
 .It Fl L , Fl -licence , Fl -license
 Print licensing text and exit with status 0.
 .It Fl V , Fl -version
@@ -90,9 +143,25 @@ and licensing.
 They suppress normal file processing.
 An informational option also takes precedence over invalid options and
 invalid option parameters, so those errors are not reported.
-This precedence applies only to options recognised before option parsing
-stops.
-An informational-looking argument after that point is a filename.
+Informational options are recognised only within the option prefix,
+before the first filename or the end-of-options marker.
+Short options in that prefix may be clustered.
+Both
+.Ql leadnum --help file.txt
+and
+.Ql leadnum -vh file.txt
+print help.
+An argument consumed as an option value is not an
+informational request.
+In contrast, both
+.Ql leadnum file.txt --help
+and
+.Ql leadnum file.txt -vh
+select two filenames without requesting help.
+The invocation
+.Ql leadnum -f --help
+selects a list file named
+.Pa --help .
 .Sh FILENAME LISTS
 A filename list is encoded in UTF-8 and contains one pathname per
 non-comment line.
@@ -103,6 +172,19 @@ A line whose first character is
 is a comment and is silently ignored.
 Leading whitespace does not turn a line into a comment.
 Empty and whitespace-only lines are also silently ignored.
+The only whitespace characters for this purpose are ASCII space
+(U+0020) and horizontal tab (U+0009).
+NO-BREAK SPACE (U+00A0) and IDEOGRAPHIC SPACE (U+3000) are filename
+content, not list-line whitespace.
+If
+.Fl f
+is given, no error has occurred, and no usable entries remain after
+these ignores,
+including an empty list file or immediate end of file on
+.Fl f Cm - ,
+the program exits with status 0.
+No file is renamed and no warning is printed.
+This is distinct from invocation with no arguments, which prints help.
 .Pp
 LF, CR, and CRLF terminate lines on every platform.
 CRLF is one terminator rather than two.
@@ -110,6 +192,41 @@ A final unterminated line is processed normally.
 Line terminators are not part of pathnames.
 These rules apply both to list files and to standard input selected with
 .Fl f Cm - .
+.Pp
+Each line is checked before it is classified as a comment, a blank
+line, or an entry.
+The line excluding its terminator must be well-formed UTF-8, must not
+contain a NUL byte, and must not be longer than 4096 bytes.
+A line that fails any of these checks is an error, not an entry.
+Without
+.Fl k
+or
+.Fl -keep-going ,
+the first such line ends the invocation: no further lines are read
+and no file is renamed.
+With either option, that line is skipped, remaining lines are still
+read, and the first error is remembered.
+Malformed UTF-8 gives status 42, an embedded NUL byte gives 22, and
+a line exceeding 4096 bytes excluding its terminator gives 38.
+For a completed record violating multiple checks, excessive length
+takes precedence, then an embedded NUL byte, then malformed UTF-8.
+Emit one diagnostic for that record.
+With
+.Fl k
+or
+.Fl -keep-going ,
+consume the rest of an overlong record before moving to the next.
+The first error still determines the final status if every line is
+discarded and no entries remain to rename.
+.Pp
+A list-file open or read failure is fatal, including when reading
+standard input through
+.Fl f Cm - .
+Stop the invocation even with
+.Fl k
+or
+.Fl -keep-going .
+Do not rename entries collected from a partially read list.
 .Pp
 At most 1024 positional arguments or filename-list entries may be
 supplied before deduplication.
@@ -123,6 +240,10 @@ unchanged.
 The longest valid numeric prefix wins.
 If more than one parse remains, a wrapped digit run takes precedence
 over a bare digit run, followed by the longest permitted separator.
+Rejection rules override every otherwise valid fallback parse.
+If the next character after that prefix illegally continues the
+token or separator, the filename does not match, and a shorter
+parse is not tried.
 .Pp
 A digit run contains one or more digits from exactly one of these
 scripts:
@@ -136,6 +257,7 @@ Leading zeroes are discarded.
 A run containing only zeroes becomes
 .Sq 0 .
 Mixed ASCII and fullwidth runs do not match.
+They are not parsed by taking only the leading same-script digits.
 .Pp
 A decimal number consists of a digit run, ASCII full stop, and a second
 digit run.
@@ -172,7 +294,8 @@ Dingbat negative sans-serif 1 through 10, U+278A through U+2793.
 .It
 Negative circled 11 through 20, U+24EB through U+24F4.
 .El
-These Unicode 9.0 code points and values are authoritative.
+These Unicode 9.0 code points and values are the exhaustive accepted
+set.
 Unicode-library classification does not add accepted forms.
 A single-character form is the whole number token and cannot be extended
 with additional digits.
@@ -202,6 +325,7 @@ The accepted punctuation characters are:
 .Ed
 A separator cannot contain two punctuation marks or two whitespace
 characters.
+Those forms do not match; a shorter separator is not tried.
 The single-character number-plus-full-stop forms cannot take an
 additional ASCII or fullwidth full stop, but may take a space.
 .Pp
@@ -212,8 +336,13 @@ Roman numerals.
 .It
 Kanji and Hangzhou numerals.
 .It
-Ranges using other range punctuation as one number, such as
-.Sq 3〜5 .
+A digit run immediately followed by a non-ASCII range character,
+with or without a second number, such as
+.Sq 3〜5
+or
+.Sq 3〜third .
+WAVE DASH (U+301C) and FULLWIDTH TILDE (U+FF5E) are such
+characters.
 .It
 Prefixes such as
 .Sq 第3 ,
@@ -222,12 +351,32 @@ Prefixes such as
 and
 .Sq n.3 .
 .It
-Mixed ASCII and fullwidth digit runs.
+Mixed ASCII and fullwidth digit runs, such as
+.Sq 3３ .
+This is not parsed as an ASCII
+.Sq 3
+plus remainder.
 .It
-ASCII digit runs immediately followed by ordinal prose, such as
-.Sq 3rd
+Two punctuation marks or two whitespace characters used as a separator:
+.Bd -literal -offset indent
+3.-third
+3  third
+.Ed
+.It
+ASCII digit runs immediately followed by
+.Sq st ,
+.Sq nd ,
+.Sq rd ,
 or
-.Sq 3rd.\&
+.Sq th
+are ordinal prose, without regard to case or linguistic pairing.
+The filename then has no number part, whatever follows the suffix.
+Examples include
+.Sq 3rd ,
+.Sq 3rd.\& ,
+.Sq 3rd file.txt ,
+and
+.Sq 3rdfile.txt .
 .It
 Wrappers containing inner spaces.
 .It
@@ -246,12 +395,31 @@ intermediate directory components while preserving a final symbolic
 link as the rename target.
 Alternative paths through a directory symlink therefore deduplicate to
 one absolute pathname.
+Native Windows uses Windows pathname rules rather than emulating
+POSIX interpretation of dot components around directory links or
+junctions.
+Resolution is performed in input order before sorting.
+If the directory part cannot be resolved, use the cause-based status
+specified under
+.Sx EXIT STATUS .
+Without
+.Fl k
+or
+.Fl -keep-going ,
+the first such failure stops the invocation and no file is renamed.
+With either option, later entries are still resolved; only successful
+resolutions are then sorted, deduplicated, and processed.
+Paths that failed to resolve are not deduplicated against each other.
 .Pp
 Absolute pathnames are compared case-sensitively in C-locale byte order,
 regardless of filesystem case sensitivity or the current locale.
 After the entry list has been built and checked against its limit,
-entries are sorted in this order and adjacent duplicates are silently
-removed.
+successfully resolved entries are sorted in this order.
+When absolute pathnames are equal, the original input index is the
+tiebreaker, so the earlier spelling is kept.
+Adjacent duplicates are silently removed.
+The surviving spelling is used in messages and as the directory
+spelling of the destination.
 The remaining entries are processed in that order.
 Different absolute pathnames remain distinct even if they are hard links
 to the same file.
@@ -259,21 +427,62 @@ to the same file.
 Regular files and symbolic links are eligible for renaming.
 A final symbolic link is renamed without being dereferenced, and its
 target is unchanged regardless of what it references.
+A broken symbolic link remains eligible; the link itself is renamed.
+If metadata of the supplied directory entry cannot be read, that is an
+error.
+Without
+.Fl k
+or
+.Fl -keep-going ,
+the first such failure ends the invocation.
+A missing file is status 2.
+Permission denied is status 13; an actual I/O failure is status 5.
 Directories supplied as positional arguments, list entries, or the list
 file itself fail.
-Special files, files marked hidden by filesystem mode or attributes,
+Reject directories before selecting skip warnings.
+Unsupported file types take precedence over hiddenness; hiddenness
+takes precedence over number matching.
+Emit one warning per skipped entry.
+Special files, files marked hidden by filesystem attributes or flags,
 files already in canonical form, and files without a matching numeric
 prefix are successfully skipped with one warning each.
-A dotfile does not match because its leading dot precedes any numeric
+A leading
+.Sq \&.
+does not make a file hidden.
+Hiddenness is read from the supplied directory entry, not from a
+symbolic-link target.
+On native Windows and Cygwin, the flag is
+.Dv FILE_ATTRIBUTE_HIDDEN .
+On macOS and FreeBSD, it is
+.Dv UF_HIDDEN .
+NetBSD, OpenBSD, and Linux have no corresponding flag.
+Files on those systems are not skipped as hidden.
+An otherwise eligible, non-hidden entry whose name begins with
+.Sq \&.
+has no matching number prefix, because the dot precedes any numeric
 part.
 .Pp
 If the canonical destination exists as a symbolic link,
 .Nm leadnum
 replaces that link entry with the source.
 The replaced link's target is not renamed or modified.
+Replacement uses a single rename operation, including on native Windows.
+If the operating system or filesystem rejects replacement, the
+operation fails with the cause-based status specified under
+.Sx EXIT STATUS .
+The destination link is not deleted separately before the rename.
 If the destination exists as a regular file, it is not overwritten and
 the operation fails.
 Other existing destination types are not overwritten and fail.
+If destination inspection fails, it is not overwritten and rename is
+not attempted.
+Use the cause-based status specified under
+.Sx EXIT STATUS .
+A missing destination does not itself cause an error.
+There is no extra lock or retry if another process changes a source
+or destination between inspection and rename.
+The destination type is re-checked immediately before
+.Xr rename 3 .
 Any other error during rename operation also fails.
 .Pp
 If distinct inputs produce the same destination, the type left by the
@@ -306,23 +515,113 @@ forms:
 leadnum: ERROR: message
 leadnum: WARN: message
 .Ed
+.Pp
+Diagnostics use fixed English templates and British-English cause
+descriptions rather than locale-dependent operating-system messages.
+Malformed filename-list records identify the list source and a
+one-based line number, including ignored comment and blank lines.
+CRLF is one terminator; a BOM does not add a line.
+Standard input is identified explicitly rather than as a file named
+.Sq - .
+For an unmapped native failure, include the original numeric error
+code and its symbolic name when available, identifying whether the
+number is an errno or a native Windows error code.
+Native diagnostic codes may vary between platforms; leadnum exit
+statuses do not.
+.Pp
+The catalogue of fixed diagnostic templates in the source tree is
+.Pa docs/diagnostics.md .
+Do not append help hints or end-of-run summaries.
+.Pp
+Check and flush each diagnostic and verbose rename line before
+continuing processing.
+Help, version, and licensing output must also be successfully written
+and flushed before returning success.
+Output-write and output-flush failures are fatal even with
+.Fl k
+or
+.Fl -keep-going .
+Preserve the first recorded error's status and do not roll back
+completed renames.
+.Pp
+If standard output fails, attempt the appropriate diagnostic once
+on standard error:
+.Bd -literal -offset indent
+leadnum: ERROR: Cannot write standard output: {reason}.
+leadnum: ERROR: Cannot flush standard output: {reason}.
+.Ed
+If writing or flushing standard error fails, stop without further
+diagnostic attempts or redirecting errors to standard output.
+On POSIX systems, including Cygwin, ignore
+.Dv SIGPIPE
+and handle broken pipes through the normal output-error path.
+.Pp
+Pathnames and other quoted user input are enclosed in ASCII double
+quotes, using the supplied spelling rather than a resolved absolute
+pathname.
+Ordinary Unicode text remains readable as UTF-8.
+Use these escapes instead of emitting unsafe content literally:
+.Bd -literal -offset indent
+Double quote                 \e"
+Backslash                    \e\e
+Tab                          \et
+Carriage return              \er
+Line feed                    \en
+Other ASCII controls or DEL  \exHH
+Invalid UTF-8 byte           \exHH
+Unicode control or format    \eu{HEX}
+Line or paragraph separator  \eu{HEX}
+Unpaired UTF-16 surrogate    \euHHHH
+.Ed
+Unicode control and format characters and line and paragraph
+separators have General Categories Cc, Cf, Zl, and Zp.
+Hexadecimal digits are uppercase.
+Byte escapes have exactly two digits; surrogate escapes have four.
+Each invalid UTF-8 byte is escaped individually.
+.Pp
+Each diagnostic and verbose rename occupies one physical line,
+terminated by one line feed.
+The quotes already shown in the verbose format delimit the pathnames;
+do not add another pair.
+Escaping affects only the representation, not filesystem pathnames
+or the validity of input encodings.
+Invalid bytes and unpaired surrogates are not replaced by replacement
+characters in diagnostics.
+These quoted representations are not shell quoting.
 .Sh EXIT STATUS
+The documented exit-status numbers are the same on every supported
+platform.
+They are not native operating-system error numbers.
+Cause-based assignments apply consistently to list-file access, path
+resolution, metadata inspection, rename operations, and output.
+Unmapped causes use status 1 as a generic fallback, with the actual
+cause identified in the diagnostic rather than mislabelled as
+operation not permitted.
+Status 2 is not a catch-all for resolution failures.
 .Bl -tag -width Ds
 .It 0
 All specified files were handled successfully.
 This is also the status for informational options and help displayed
-when invoked without arguments.
+when invoked without arguments, provided the output is successfully
+written and flushed.
 .It 1
-The
-.Xr rename 3
-function reported an error, or the destination existed as neither a
-regular file nor a symbolic link.
+An operation was not permitted, a failure cause had no explicit
+mapping, or the destination existed as neither a regular file nor
+a symbolic link.
 .It 2
-A specified file did not exist.
-.It 11
-The entry list exceeded 1024 entries or its memory allocation failed.
+A required file or directory did not exist.
+.It 5
+An actual I/O failure occurred.
+.It 7
+The entry list exceeded 1024 entries.
+.It 12
+Memory allocation failed.
 .It 13
+Permission was denied.
+.It 17
 The canonical destination already existed as a regular file.
+.It 20
+A directory component was not a directory.
 .It 21
 A positional argument, filename-list entry, or list file named a
 directory where a regular file was expected.
@@ -332,11 +631,22 @@ Positional filenames and
 were combined, or
 .Fl f
 was repeated.
-.It 34
-A numeric filename value was too large to represent.
+This status also covers an embedded NUL byte in a filename-list line.
+It also covers arguments supplied without any input selection, unless
+an informational option takes precedence.
+.It 28
+No space was left on the device.
+.It 30
+An operation required writing to a read-only filesystem.
+.It 32
+A broken pipe occurred.
+.It 38
+A pathname or component exceeded a platform limit, or a filename-list
+line exceeded 4096 bytes excluding its terminator.
 .It 42
-A filename could not be decoded or converted for the platform rename
-API.
+A supplied pathname or filename-list line had invalid encoding,
+including an encoding failure during conversion for the platform
+rename API.
 .It 255
 An option was invalid, or a valid option had an invalid parameter.
 .El
@@ -346,8 +656,18 @@ With
 .Fl k
 or
 .Fl -keep-going ,
-processing continues and the final status is that of the first error.
-Status 11 cannot be continued because it occurs before file processing.
+processing continues after entry-specific, non-fatal errors.
+The entry-list limit (status 7), invalid list-file pathname encoding,
+list-file open or read failures, output-write or output-flush failures,
+and allocation failures anywhere in the program are fatal even with
+these options.
+Report a fatal error when standard error is usable and stop further
+work.
+The final status remains that of the first recorded error, even
+when a later error is fatal.
+Allocation failure gives status 12 when no earlier error was recorded.
+The entry-list limit and list-file input failures occur before renaming.
+Allocation failure may occur later; earlier renames are not rolled back.
 .Sh EXAMPLES
 These examples illustrate intended usage, not verified execution.
 .Pp
@@ -365,7 +685,7 @@ warning.
 .Pp
 Read a filename list from a file:
 .Bd -literal -offset indent
-leadnum --file filenames.txt
+leadnum --file=filenames.txt
 .Ed
 .Pp
 Read a filename list from standard input:
@@ -378,13 +698,20 @@ Process regular files below a directory with
 .Bd -literal -offset indent
 find directory -type f -print | leadnum -f -
 .Ed
-The list format cannot represent pathnames containing CR or LF.
+That pipeline uses newline-terminated names.
+Pathnames that contain CR, LF, or NUL cannot be represented.
+A
+.Xr find 1
+line that is empty, whitespace-only, or whose first character is
+.Sq #
+is ignored as a list line, not passed as a filename.
+Lines longer than 4096 bytes excluding the terminator, and ill-formed
+UTF-8, are list errors.
 The 1024-entry limit still applies to this pipeline.
 .Sh LICENSING
 The program is provided under the 2-Clause BSD license.
 The authoritative licensing text is distributed in
 .Pa LICENSE.txt .
 .Sh CAVEATS
-Specific diagnostic wording and escaping of quotes, control characters,
-and ambiguous filename bytes in output remain unspecified.
-Version numbering and the contents of version output are also pending.
+The exact help text, version numbering, and the contents of version
+output remain pending.

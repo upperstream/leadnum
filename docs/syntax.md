@@ -3,14 +3,23 @@
 This document is authoritative for acceptable filenames to rename,
 number matching, and canonical output.
 
-A filename matches if it begins with a **number token**, an optional
-**separator**, then the remainder of the name (basename + extension).
-The number token is rewritten to ASCII digits `0-9` followed by a
-single SPACE (U+0020). The remainder is left unchanged.
+Supplied pathnames must satisfy the
+[pathname encoding requirements](SPEC.md#pathname-encoding) before
+number matching.  Invalid encoding is an error, not an unmatched
+numeric prefix.
+
+A filename matches if it begins with a number token, an optional
+separator, then the remainder of the name (basename + extension).
+The number token is rewritten to a canonical numeric form followed
+by one SPACE (U+0020).  The remainder is left unchanged.
+
+Canonical numeric form is unpadded ASCII digits for each digit run,
+retaining an ASCII full stop between decimal runs and an ASCII
+hyphen-minus between range runs.
 
 Canonical result:
 
-    <ascii-digits><U+0020><remainder>
+    <canonical-numeric-form><U+0020><remainder>
 
 Example: `③．third_section.txt` → `3 third_section.txt`
 
@@ -22,16 +31,20 @@ Exactly one of the following, at the start of the filename.
 
 ### 1.1 Digit run
 
-One or more decimal digits in either script, no mixing inside one run:
+One or more decimal digits in either script, with no mixing inside
+one run:
 
 | Script | Code points | Example |
 |--------|-------------|---------|
 | ASCII | `U+0030`–`U+0039` | `3`, `03`, `12` |
 | Fullwidth | `U+FF10`–`U+FF19` | `３`, `０３`, `１２` |
 
-Numeric value is the integer those digits represent.
-Leading zeros in the *source* are discarded in the output
-(`03` → `3`). A run of all zeros is `0`.
+Each digit run is canonicalised as a string of ASCII digits.
+Leading zeroes in the source are discarded
+(`03` → `3`).  A run of all zeroes is `0`.
+There is no numeric maximum.
+A mixed-script sequence such as `3３` is not one digit run.  It
+does not match by taking only the leading same-script digits.
 
 An integral digit run followed immediately by U+002E FULL STOP and a
 second digit run is a decimal number.  The full stop is the ASCII
@@ -49,7 +62,7 @@ One code point representing an Arabic numeral in an encircled form or
 in a form that includes a full stop.  Parenthesised Arabic numeral
 forms are also recognised.  Forms using non-Arabic numeral characters
 are not recognised.  Unicode 9.0 is the baseline for these forms.
-Recognised blocks (non-exhaustive but required):
+The accepted set is exactly the code points listed below:
 
 | Kind | Range / examples | Value |
 |------|------------------|-------|
@@ -66,12 +79,11 @@ Recognised blocks (non-exhaustive but required):
 | Dingbat negative sans-serif 1–10 | `➊`–`➓` (`U+278A`–`U+2793`) | 1–10 |
 | Negative circled 11–20 | `⓫`–`⓴` (`U+24EB`–`U+24F4`) | 11–20 |
 
-
-A single-character form **is** the whole number token. It must not be
+A single-character form is the whole number token.  It must not be
 followed by extra digits that would extend the same number
 (`③3…` is not a valid token).
 
-The code points and numeric values listed above are authoritative.
+The code points and numeric values listed above are exhaustive.
 Unicode library classification must not add other accepted forms.
 
 ---
@@ -80,7 +92,7 @@ Unicode library classification must not add other accepted forms.
 
 Optional enclosure around a numeric form (section 1.1 only).
 Single-character forms (section 1.2) are already wrapped and must
-**not** take another wrapper.
+not take another wrapper.
 
 A wrapper is a matching pair immediately around the numeric form, with
 no other characters inside except the numeric form.
@@ -96,7 +108,7 @@ no other characters inside except the numeric form.
 
 Rules:
 
-- Open and close must be the same *kind* (do not mix `(` with `）`).
+- Open and close must be the same kind (do not mix `(` with `）`).
 - No space inside the wrapper: `(3)` yes, `( 3 )` no.
 - A closing mark after a numeric form is part of that form, not a
   separator.  It is removed in canonical output: `3)` becomes `3`.
@@ -108,8 +120,8 @@ Rules:
 Optional string between the number token (plus wrapper, if any)
 and the remainder.
 
-At most one separator class is used. It may be empty
-(number glued to the basename: `3third_section.txt`).
+At most one separator class is used.  It may be empty
+(number glued to the basename: `3notes.txt`).
 
 ### 3.1 Allowed separator characters
 
@@ -136,19 +148,48 @@ One occurrence of any of:
 
 ### 3.2 Trailing space after punctuation
 
-A punctuation separator from §3.1 may be followed by **one**
+A punctuation separator from §3.1 may be followed by one
 whitespace character (`U+0020`, `U+00A0`, or `U+3000`).
 
 Valid: `3. third`, `3．third`, and `3、 third`.
 
-Not valid as a *single* separator: two punctuation marks
-(`3.-third`) or two spaces (`3  third`). Those files are left
-untouched.
+Not valid as a single separator: two punctuation marks
+(`3.-third`) or two spaces (`3  third`).  Those files do not
+match.  A shorter separator is not tried, so `3.-third` is not
+parsed as `3` plus remainder `.-third` or as `3.` plus remainder
+`-third`.  Two spaces are an illegal separator; `3  third` is not
+parsed as already canonical.
 
 ### 3.3 Number-period characters
 
-`⒈`–`⒛` already include a stop. They take **no** extra `.` / `．`.
+The forms `⒈`–`⒛` already include a stop.  They take no extra `.` / `．`.
 They may still take a following space: `⒊ third_section.txt`.
+
+### 3.4 Separator and remainder examples
+
+These examples apply the longest separator allowed by §3.2 and the
+rejection rules in §5.  The remainder is not inspected for further
+numbers.
+
+- `3notes.txt` → `3 notes.txt` (empty separator; remainder begins
+  with a letter).
+- `3.file.txt` → `3 file.txt` (full stop separator).
+- `3. file.txt` → `3 file.txt` (full stop and one space).
+- `3.-third` does not match (two punctuation marks).
+- `3. -third` → `3 -third` (full stop and one space; remainder
+  begins with a hyphen).
+- `3  third` does not match (two spaces).
+- `3 5 notes.txt` → `3 5 notes.txt` (space separator; remainder
+  begins with a digit).  The name is already canonical.
+- `3. 5 notes.txt` → `3 5 notes.txt` (full stop and one space;
+  remainder begins with a digit).
+- `3.5 notes.txt` is a decimal number, not a separator before a
+  digit, and is already canonical.
+- `3-5 notes.txt` is a range number and is already canonical.
+- `3–5 notes.txt` → `3 5 notes.txt` (en dash is a separator, not
+  a range operator).
+- `3No.4.txt` → `3 No.4.txt` (empty separator; number-like text
+  in the remainder is left unchanged).
 
 ---
 
@@ -161,35 +202,69 @@ Everything after the number token + wrapper + separator.
 - Not inspected for further numbers.
 - Extension is part of the remainder (`3.file.txt` with separator
   `.` would be ambiguous; the first `.` after the digits is the
-  separator, remainder is `file.txt`). Prefer space or no-dot
+  separator, remainder is `file.txt`).  Prefer space or no-dot
   forms when the basename itself starts with a dotted token.
 
 ---
 
 ## 5. Match grammar (informal)
 
-filename     := number_token separator? remainder
-number_token := numeric_form close_parenthesis? | wrapped_numeric_form
-               | enclosed_number
-numeric_form := decimal_number | range_number | digit_run
-digit_run    := (ASCII_DIGIT+ | FULLWIDTH_DIGIT+)
-decimal_number := digit_run "." digit_run
-range_number := digit_run "-" digit_run
-wrapped_numeric_form := WRAP_OPEN numeric_form WRAP_CLOSE ; same kind
-close_parenthesis := ")" | "）"
-separator    := SEP | SEP WS | WS | ε
-remainder    := any non-empty string
+    filename     := number_token separator? remainder
+    number_token := numeric_form close_parenthesis? | wrapped_numeric_form
+                   | enclosed_number
+    numeric_form := decimal_number | range_number | digit_run
+    digit_run    := (ASCII_DIGIT+ | FULLWIDTH_DIGIT+)
+    decimal_number := digit_run "." digit_run
+    range_number := digit_run "-" digit_run
+    wrapped_numeric_form := WRAP_OPEN numeric_form WRAP_CLOSE ; same kind
+    close_parenthesis := ")" | "）"
+    separator    := SEP | SEP WS | WS | ε
+    remainder    := any non-empty string
 
-Longest valid prefix wins. If several parses exist, prefer
-wrapper+digits over digits-only, then the longest separator
-allowed by §3.2.
+The number token is the longest match from the start of the
+filename.  If several token parses exist, prefer wrapper+digits
+over digits-only.  The separator is then the longest form allowed
+by §3.2.
+
+Rejection rules override every otherwise valid fallback parse.
+After that token and separator, the next character is checked for
+an illegal continuation.  If one is present, the filename does not
+match.  A shorter token or a shorter separator is not tried.
+
+Illegal continuations are:
+
+- A punctuation character from §3.1 immediately after a punctuation
+  separator, for example `3.-third`.
+- A whitespace character from §3.1 immediately after a whitespace
+  separator, for example `3  third`.
+- A digit of the other script immediately after a digit run, for
+  example `3３`.
+- A non-ASCII range character immediately after a digit run, for
+  example `3〜5` and `3〜third`.  WAVE DASH (`U+301C`) and
+  FULLWIDTH TILDE (`U+FF5E`) are such characters.  ASCII
+  hyphen-minus remains the only range operator in §1.1.
+- An ordinal postfix immediately after an ASCII digit run, for
+  example `3rd` and `3rdfile.txt`.
+
+An ordinal postfix is one of `st`, `nd`, `rd`, or `th`, matched
+without regard to case and without linguistic pairing.  If it
+follows an ASCII digit run immediately, the filename has no number
+part, whatever follows the postfix.
+
+Glued forms such as `3notes.txt` still match, because the remainder
+begins with a letter that is not an ordinal postfix.
 
 ---
 
 ## 6. Output
 
-output := canonical_numeric_form  U+0020  remainder
+    output := canonical_numeric_form  U+0020  remainder
 
+The `canonical_numeric_form` uses unpadded ASCII digits for each digit
+run, with an ASCII full stop retained between decimal runs and an ASCII
+hyphen-minus retained between range runs.
+Digit runs are canonicalised as strings; they are not converted to
+machine integers, and there is no numeric maximum.
 
 - Every digit run is converted to unpadded ASCII digits.
 - Decimal full stops and range hyphens are retained: `3.5 report.txt`
@@ -204,15 +279,20 @@ output := canonical_numeric_form  U+0020  remainder
 ## 7. Out of scope (do not match)
 
 - Roman numerals (`III`, `ⅲ`, `Ⅲ`)
-- Kanji / hangzhou numerals (`三`, `参`)
-- Range tokens using other range punctuation (`3〜5`) treated as one
-  number
-- Prefix words (`第3`, `No.3`, `#3`, `n.3`) unless the word is
-  stripped by a later option
-- Mixed scripts in one run (`3３`)
+- Kanji / Hangzhou numerals (`三`, `参`)
+- A digit run immediately followed by a non-ASCII range character,
+  with or without a second number, for example `3〜5` and
+  `3〜third`.  WAVE DASH (`U+301C`) and FULLWIDTH TILDE (`U+FF5E`)
+  are such characters.  The filename has no number part.
+- Prefix words (`第3`, `No.3`, `#3`, `n.3`)
+- Mixed scripts in one run (`3３`).  This is not parsed as `3` plus
+  remainder `３`.
+- Two punctuation marks or two whitespace characters used as a
+  separator (`3.-third`, `3  third`)
 - An ASCII digit run followed immediately by an ordinal postfix
-  (`3rd`, `3rd.`).  The digit run is not treated as a numeric prefix
-  in these cases; the whole beginning is prose and is not a rename
-  target.
+  (`st`, `nd`, `rd`, or `th`).  Matching ignores case and does not
+  require linguistic pairing.  The filename has no number part,
+  whatever follows the postfix (`3rd`, `3rd.`, `3rd file.txt`,
+  `3rdfile.txt`).
 - Wrapper with inner space (`( 3 )`)
 - Superscript / subscript digits (`³`, `₃`)
