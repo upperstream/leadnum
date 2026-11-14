@@ -26,6 +26,8 @@
 
 ### Changed
 
+* Extend the AGENTS.md workflow to require final-stage document review
+  by Gemini 3.7 Flash or higher for feature and documentation changes.
 * Refactor and streamline README.md to eliminate redundancies,
   consolidating processing rules, CLI options, and exit statuses into a
   concise user-facing guide.

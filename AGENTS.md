@@ -130,6 +130,15 @@ Every time a feature is being implemented or modified:
 Repeat implementation and testing until the test is successfully
 completed.  If an error sticks consistently, abort the loop.
 
+At the final stage of feature implementation or modification, delegate a
+document review to Gemini 3.7 Flash or a higher model in order to keep
+documentation concise and essential.
+
+For document-only updates, the loop of implementation, modification,
+and integration testing is not necessary, but document review by
+Gemini 3.7 Flash or a higher model must still be conducted at the final
+stage.
+
 ## Verification and reporting
 
 The tracked project currently has no program implementation, Makefile,
