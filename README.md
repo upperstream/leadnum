@@ -36,338 +36,143 @@ Invocation of `make` without a target prints the available targets.
 
 ## Intended usage
 
-Rename specified files:
+### Selecting files
+
+Rename specified positional files:
 
     leadnum '③．third_section.txt' '03 notes.txt'
 
-Select files from a file containing a filename list:
+Or select files from a list file:
 
     leadnum --file=filenames.txt
 
-Choose exactly one of two ways to select files: positional filenames or
-a single `-f` (`--file`) option.  They are mutually exclusive: they may
-not be combined, and `-f` may be given at most once.
-
-Put all options before positional filenames.  Option parsing stops at
-the first positional filename or at `--`; it does not resume later.
-Long and short options obey the same stopping rules.
-Help, version, and licensing options have no exception to these rules.
-Long options taking a value require `=`: use `--file=filenames.txt`,
-not `--file filenames.txt`.  Short options may take an attached or
-separate value: `-ffilenames.txt` and `-f filenames.txt` are equivalent.
-Long-option names must be exact, without abbreviations.  An empty
-`--file=` value is invalid.  Options taking no value reject an `=`
-suffix: `--help=yes` and `--help=` are errors, not help requests.
-Use `--` to pass a filename beginning with a hyphen:
-
-    leadnum -- '-3 notes.txt'
-
-This treats `-3 notes.txt` as a filename, not an option; it does not
-match the leading-number syntax and remains unchanged.
-
-Supplied pathnames on POSIX platforms, including Cygwin, must be valid
-UTF-8.  This includes positional filenames and the list-file pathname.
-Native Windows filename arguments must be valid UTF-16, without
-unpaired surrogates.  Malformed sequences are rejected, not replaced.
-Non-UTF-8 POSIX filenames are not supported.
-
-Invalid pathname encoding gives status `42`, checked before filesystem
-access but after selecting any informational output.  With `-k` or
-`--keep-going`, an invalid positional entry is skipped; without either
-option, it stops the invocation.  An invalid list-file pathname is
-fatal even with these options.
-
-Filename lists are encoded in UTF-8.  A UTF-8 byte order mark (BOM) at
-the start of a list is ignored.  Each non-comment line names one file.
-Lines whose first character is `#`, empty lines, and whitespace-only
-lines are ignored.  For that purpose, whitespace is only ASCII space
-(U+0020) and horizontal tab (U+0009).  NO-BREAK SPACE and
-ideographic space are filename content.  If `-f` is given and
-the list has no usable entries after those ignores and no error has
-occurred, the program exits with status `0`.
-Nothing is renamed and no warning is printed.  This is not the same
-as invoking `leadnum` with no arguments, which prints help.
-LF (`\n`), CR (`\r`), and CRLF (`\r\n`) line
-endings are accepted on every platform, both list files and standard
-input.  CRLF counts as one line ending.  Line endings are not part of
-filenames.  A final unterminated line is handled normally.
-
-Each list line is checked before it is classified.  The line
-without its terminator must be valid UTF-8, must not contain a
-NUL byte, and must not be longer than 4096 bytes.  A line that
-fails any of these checks is an error, not a filename.  Without
-`-k` or `--keep-going`, the first such line stops the program and
-no files are renamed.  With either option, that line is skipped
-and reading continues.  Invalid UTF-8 gives status `42`, an embedded
-NUL byte gives `22`, and a line exceeding 4096 bytes excluding its
-terminator gives `38`.  The first error still determines the final
-status if every line is discarded and no entries remain to rename.
-
-If a record violates multiple checks, excessive length takes
-precedence, then an embedded NUL byte, then invalid UTF-8.  Only one
-diagnostic is printed for that record.  With `-k` or `--keep-going`,
-the rest of an overlong record is consumed before reading the next.
-
-A list-file open or read failure stops the invocation even with `-k`
-or `--keep-going`.  This includes standard input selected with `-f -`.
-No files are renamed from a partially read list.
-
-Use `-f -` (or `--file=-`) to read a list from standard input:
-
-    leadnum -f -
-
-To process regular files below a directory, use `find(1)` to make a
-filename list:
+Positional arguments and the single `-f` (`--file`) option are mutually
+exclusive and may not be combined.  Giving `-f` more than once is an
+error.  Use `-f -` (or `--file=-`) to read the list from standard input:
 
     find directory -type f -print | leadnum -f -
 
-This pipeline uses newline-terminated names, so pathnames that
-contain CR, LF, or NUL cannot be represented.  Empty lines,
-whitespace-only lines, and lines whose first character is `#` are
-ignored.  The 4096-byte line limit and 1024-entry limit still
-apply.
+A filename list is encoded in UTF-8.  An initial UTF-8 byte order mark
+(BOM) is ignored.  Empty lines, whitespace-only lines (ASCII space and
+tab), and lines whose first character is `#` are ignored.  LF, CR, and
+CRLF line endings are accepted across all platforms.  Each record is
+limited to 4096 bytes excluding its terminator and must not contain
+embedded NUL bytes or invalid UTF-8.  If a list yields no usable
+entries after ignores and errors, `leadnum` exits with status `0`.
 
-A symbolic link used as the list-file argument to `-f` is followed to
-open the list.  Symbolic links named inside the list are renamed as
-links, with their targets left unchanged.
+Positional filenames and list entries are limited to 1024 entries before
+deduplication.
 
-Duplicates are silently removed so each file is processed at most
-once.  When two paths resolve to the same absolute pathname, the
-first spelling in input order is kept for messages and for the
-destination directory spelling.
+### Command-line options
 
-Positional filenames and filename-list entries are limited to 1024
-entries before deduplication.  Exceeding that limit gives status `7`;
-memory allocation failure for the entry list gives status `12`.
-Both stop the program before any rename is attempted.
+* `-f`, `--file=FILE`: read filenames from `FILE` (or `-` for stdin).
+* `-k`, `--keep-going`: continue processing after non-fatal entry
+  errors.
+* `-v`, `--verbose`: print each completed rename to standard output.
+* `-h`, `-H`, `--help`: print help text and exit with status `0`.
+* `-V`, `--version`: print version information and exit with status `0`.
+* `-L`, `--licence`, `--license`: print licensing text and exit with
+  status `0`.
 
-Entries are processed in C locale byte order, independent of the
-locale.  Files from the same directory are grouped together.
+Help takes precedence over version information, which takes precedence
+over licensing text.  These informational options display information
+without renaming files.  Invocation without arguments prints help and
+exits with status `0`.
 
-Paths may be absolute or relative.  Relative paths are based on the
-working directory from which you invoke `leadnum`, not the directory
-containing the executable.  This also applies to paths inside filename
-lists; they are not relative to the list file's location.
+Option parsing stops at the first positional filename or at `--`; it
+does not resume later.  Long and short options follow the same stopping
+boundaries.  Long options taking a value require `=`: `--file=names.txt`
+is valid; `--file names.txt` is an error.  Short options accept attached
+or separate values: `-fnames.txt` and `-f names.txt`.  Long option names
+must be exact; abbreviations are rejected.  Options taking no value
+reject an `=` suffix.  Use `--` to pass a filename starting with a
+hyphen:
 
-Duplicates are identified by absolute pathname, after converting
-relative paths to absolute form.  Comparison is always case-sensitive,
-even on a case-insensitive filesystem.  Different absolute pathnames,
-including hard links to the same file, are treated as distinct inputs.
+    leadnum -- '-3 notes.txt'
 
-Paths through directory symbolic links are resolved to identify
-duplicates, but a final symbolic link remains the rename target.
-Native Windows uses Windows pathname rules.  Alternate paths that
-resolve to the same absolute pathname are deduplicated.
+### Processing rules
 
-Resolution happens in input order, before sorting.  A failure uses
-the cause-based statuses described below, not a single resolution-error
-status.  Without `-k` or `--keep-going`, the first such failure stops
-the program before any files are renamed.  With either option,
-remaining paths are still resolved, then only the successful ones are
-deduplicated and processed.
-Paths that failed to resolve are not treated as duplicates of
-each other.
+Pathnames must be valid UTF-8 on POSIX systems (including Cygwin) and
+valid UTF-16 on native Windows.  Non-UTF-8 POSIX pathnames and unpaired
+UTF-16 surrogates are rejected.
 
-Symbolic links may be renamed just like regular files.  Their final
-link component is not dereferenced or followed; the link itself is
-renamed, and its target is retained unchanged.  For example, a link
-named `3. link.txt` pointing to
-`../5. realfile.txt` is renamed to
-`3 link.txt`, while it continues to point to `../5. realfile.txt`.
-A broken symbolic link is still renamed as a link.
+Paths may be absolute or relative to the current working directory at
+invocation.  Entries are resolved to absolute pathnames and sorted in C
+locale byte order.  Duplicates are identified by case-sensitive absolute
+pathname comparison and silently removed, keeping the first supplied
+spelling for output messages and destination directory paths.
 
-If the metadata of a supplied directory entry cannot be read, that
-is an error.  Without `-k` or `--keep-going`, the first such
-failure stops the program.  A missing file is status `2`.
-Permission denied is status `13`; an actual I/O failure is status `5`.
-If destination inspection fails, it is not overwritten and the
-failure uses its cause-based status.
+Symbolic links are eligible for renaming.  The link itself is renamed,
+retaining its link target unchanged; broken links remain eligible.  A
+symbolic link passed as the list-file argument to `-f` is followed to
+read the list.
 
 Regular files and symbolic links are eligible for renaming.  Irrelevant
-files, including special files such as device files and files marked
-hidden by filesystem attributes or flags, are successfully skipped with
-a warning for each file.  A leading `.` does not make a file hidden.
-Hiddenness is read from the supplied directory entry, not from a
-symbolic-link target.  Hidden attributes are recognised on native
-Windows, Cygwin, macOS, and FreeBSD.  Files on NetBSD, OpenBSD, and
-Linux are not skipped as hidden.
+files (special files, device files, and files marked hidden by
+filesystem attributes) are skipped with a warning.  A leading `.` does
+not mark a file hidden.  Directories are rejected with an error.  Files
+already in canonical form, and names without a matching number prefix,
+are skipped with a warning.
 
-An otherwise eligible, non-hidden name beginning with `.` has no
-matching number prefix, because the dot precedes any numeric part, so
-it is skipped with a warning as unmatched.
+If the canonical destination exists as a symbolic link, it is replaced
+in a single rename operation without deleting it first.  If it exists as
+a regular file, it is not overwritten and fails with status `17`.  Other
+existing destination types fail with status `1`.
 
-Files already in canonical form are successfully skipped with a warning.
-
-After inspection, directories are rejected before any skip warning.
-Unsupported file types take precedence over hiddenness; hiddenness
-takes precedence over number matching.  Each skipped entry produces
-one warning.  See the [diagnostic catalogue](docs/diagnostics.md) for
-the exact messages.
-
-Successful renames print nothing by default.  With `-v` or `--verbose`,
-each completed rename is printed to standard output:
+With `-v` or `--verbose`, each completed rename prints one line to
+standard output:
 
     renamed: "old" -> "new"
 
-The old pathname is printed as supplied.  The new pathname keeps the
-supplied directory spelling and changes only the final filename.  Files
-that are skipped do not produce this verbose line.
+Skipped files do not produce this line.
 
-Error and warning diagnostics use these general formats:
+### Diagnostics and exit statuses
+
+Error and warning messages are sent to standard error:
 
     leadnum: ERROR: message
     leadnum: WARN: message
 
-Both error and warning diagnostics are sent to standard error.
+Messages are in fixed English using British spelling.  Pathnames and
+quoted user input appear in double quotes with C-style escaping for
+quotes, backslashes, ASCII control characters, and invalid byte
+sequences.  Every diagnostic and verbose rename occupies one line.
 
-The message explains what happened and what action, if any, you should
-take next.  It identifies the affected pathname or option when needed.
-Every pathname in error, warning, and successful-operation output uses
-the spelling supplied by the user, not an internally resolved absolute
-pathname.
+Without `-k` or `--keep-going`, the program stops at the first error.
+With either option, entry-specific non-fatal errors are skipped, and
+processing continues for the remaining entries.  The entry-list
+limit, invalid list-file encoding, list open/read failures, allocation
+failures, and output write/flush failures are fatal even with `-k`.
+The final exit status is always the code of the first error encountered,
+even if later errors occur or a fatal error ends the run.  Successful
+renames are not rolled back on subsequent failures.
 
-Diagnostics use fixed English wording rather than locale-dependent
-operating-system messages.  Malformed filename-list records identify
-the list source and a one-based line number; standard input is named
-explicitly.  For an unmapped native failure, the diagnostic includes
-the original numeric error code and its symbolic name when available.
-Native diagnostic codes may vary between platforms, unlike leadnum's
-fixed exit statuses.
+Exit statuses use fixed numbers across all platforms:
 
-Output-write and output-flush failures stop the invocation even with
-`-k` or `--keep-going`.  Help, version, and licensing output must also
-be delivered successfully before the program returns success.
-Completed renames are not rolled back; the first recorded error still
-determines the final exit status.
+* `0`: success (or empty list after ignores).
+* `1`: operation not permitted (`EPERM`), an unmapped failure cause, or
+  an unsupported existing destination type.
+* `2`: a required file or directory does not exist (`ENOENT`).
+* `5`: an I/O failure (`EIO`).
+* `7`: the entry list exceeds 1024 entries (`E2BIG`).
+* `12`: memory allocation failure (`ENOMEM`).
+* `13`: permission denied (`EACCES`).
+* `17`: canonical destination already exists as a regular file
+  (`EEXIST`).
+* `20`: a directory component is not a directory (`ENOTDIR`).
+* `21`: a specified name refers to a directory rather than a file.
+* `22`: selection-mode conflict, repeated `-f`, missing input selection,
+  or an embedded NUL byte in a list line (`EINVAL`).
+* `28`: no space left on device (`ENOSPC`).
+* `30`: write required on a read-only filesystem (`EROFS`).
+* `32`: a broken pipe (`EPIPE`).
+* `38`: pathname exceeds limit, or list line exceeds 4096 bytes
+  (`ENAMETOOLONG`).
+* `42`: invalid pathname encoding or conversion failure (`EILSEQ`).
+* `255`: invalid option or invalid option parameter.
 
-If standard output fails, one diagnostic is attempted on standard
-error.  If standard error fails, processing stops without further
-diagnostics or redirecting errors to standard output.  Broken pipes
-are handled as output errors.
-
-Pathnames and other quoted user input appear in double quotes.
-Ordinary Unicode text remains readable as UTF-8.  Double quotes and
-backslashes are escaped as `\"` and `\\`; tab, carriage return, and
-newline appear as `\t`, `\r`, and `\n`.  Other ASCII controls, DEL,
-and invalid UTF-8 bytes appear as `\xHH`.  Unicode control and format
-characters, and line and paragraph separators, appear as `\u{HEX}`.
-Unpaired UTF-16 surrogates appear as `\uHHHH`.  Hexadecimal digits
-are uppercase, with two digits for byte escapes and four for
-surrogate escapes.
-
-Each diagnostic and verbose rename occupies one physical line.
-For example, `"notes\nnext.txt"` represents a pathname containing
-a newline; `"notes\\nnext.txt"` contains a literal backslash and `n`.
-These representations are not shell quoting.  Escaping does not
-change filenames or permit otherwise invalid input encodings.
-
-Program messages are in English regardless of your locale or the system
-locale.  Pathnames and other quoted user input retain their supplied
-spelling, subject to the output escaping described above.
-
-An ASCII digit run followed immediately by `st`, `nd`, `rd`, or `th`
-is prose, not a rename target.  Matching ignores case and does not
-require linguistic pairing.  For example, `3rd file.txt` and
-`3rdfile.txt` are treated as prose.  An
-integral number, an ASCII full stop, and a fractional number form one
-valid number, so `3.5 report.txt` is recognised as a numeric prefix.
-It is already canonical and is not renamed.  A trailing closing
-parenthesis is removed from a numeric form, so `3.5) report.txt` is
-renamed to `3.5 report.txt`.  Ranges follow the same rule:
-`3-5 sections.txt` remains unchanged, while `(3-5) articles.txt` is
-renamed to `3-5 articles.txt`.
-
-Continue processing after an error:
-
-    leadnum --keep-going '③．third_section.txt' '03 notes.txt'
-
-A name that refers to a directory rather than a regular file fails
-with status `21`: a positional argument, an entry in a filename
-list, or the list file itself.  Invalid supplied pathname encoding,
-or an encoding failure during conversion for the platform, gives
-status `42`.
-
-Failures use the same cause-based statuses for list-file access,
-path resolution, metadata inspection, rename operations, and output:
-
-* `1`: operation not permitted, or a cause without an explicit mapping.
-* `2`: a required file or directory does not exist.
-* `5`: an actual I/O failure.
-* `13`: permission denied.
-* `20`: a directory component is not a directory.
-* `28`: no space left on device.
-* `30`: an operation requires writing to a read-only filesystem.
-* `32`: a broken pipe.
-* `38`: a pathname or component exceeds a platform limit.
-
-Diagnostics identify the actual cause, including when status `1` is
-used as a fallback.  A missing final destination is not an error.
-
-Without `-k` or `--keep-going`, the program terminates at the first
-error.  With either option, entry-specific, non-fatal errors do not
-prevent the remaining files from being handled.  The entry-list
-limit, invalid list-file pathname encoding, list-file open or read
-failure, output-write or output-flush failure, and any allocation
-failure stop the invocation even with these options.  Allocation
-failure gives status `12` when no earlier error was recorded.  If
-different errors occur, the final exit status is the code of the first
-error, even when a later error is fatal.  Earlier successful renames are
-not rolled back.  Warnings for successfully skipped irrelevant files
-do not affect the exit status.
-
-The documented exit-status numbers are the same on every supported
-platform; they are not native operating-system error numbers.
-
-If the canonical destination is a symbolic link, it is replaced with
-the renamed source.  Its target is not renamed or modified.  If the
-destination is a regular file, it is not overwritten and the operation
-fails with status `17`.
-Other existing destination types are not overwritten and fail with
-status `1`.  Rename errors use the cause-based assignments
-above, with `1` for an unmapped cause.
-If the operating system or filesystem rejects symbolic-link
-replacement, including on Windows, the operation fails using those
-same cause-based statuses.  The destination link is not deleted first.
-A missing destination does not itself cause an error.
-There is no extra lock or retry if another process changes a source
-or destination between inspection and rename.  Earlier successful
-renames are kept after any later failure; no rollback is performed.
-
-Display help, version information, or licensing text:
-
-    leadnum --help
-    leadnum --version
-    leadnum --licence
-
-Help takes precedence over version information, which takes precedence
-over licensing text.  These options display information without
-renaming files.  When invoked without arguments, `leadnum` prints the
-help message and exits successfully, as if `-h` had been given.
-
-Informational options are recognised only before the first filename
-or the end-of-options marker.  Both `leadnum --help file.txt` and
-`leadnum -vh file.txt` print help.  In contrast,
-`leadnum file.txt --help` and `leadnum file.txt -vh` each select two
-filenames without requesting help.  An argument consumed as an
-option value is not an informational request: `leadnum -f --help`
-selects a list file named `--help`, and `leadnum -fh` selects one
-named `h`.
-
-Invalid options and invalid parameters for valid options print an error
-message to standard error and exit with status `255`.  Informational
-options take precedence over those errors, so no error is reported and
-the program exits successfully when an informational option is given.
-
-Combining positional arguments with `-f` prints an error message to
-standard error and exits with status `22`.  Giving `-f` more than once
-has the same result.
-
-Without informational output, only the first command-line syntax error
-is reported, before any selection-mode conflict.  With valid syntax,
-a repeated list-file option is rejected before mixed selection modes
-or a missing input selection.  Invocations such as `leadnum -v` or
-`leadnum --` without any input selection give status `22`.  Invocation
-without arguments still prints help and exits successfully.
+See the [diagnostic catalogue](docs/diagnostics.md) for exact messages
+and selection rules.
 
 ## Intended platforms
 
@@ -381,36 +186,19 @@ compatibility has not yet been verified:
 * macOS Sonoma or later.
 * Windows 10 version 1809 or later.
 
-Intended Linux platforms include RHEL 8 or later, Debian 11 or later,
-Ubuntu 22.04 or later, Arch Linux, and their descendants.  Debian and
-Arch Linux families are planned to work with or without systemd.  These
-targets do not limit compatibility with other distributions or
-platforms.  Official Arch Linux coverage is x86_64; aarch64 derivatives
-remain additional compatibility targets.  Alternate-init Arch-family
-coverage refers to derivatives, not official Arch Linux.
-
-The planned processor architectures are x86_64 and aarch64.  Other
-suitable platforms may also work.
-Native Windows builds are planned for x86_64 and aarch64, without a
-Cygwin or MSYS2 runtime requirement.  Cygwin builds are planned for
-x86_64 only and may require `cygwin1.dll` in addition to Windows
-system DLLs.  Release-specific installation requirements are not yet
-available.
+Intended Linux distributions include RHEL 8, Debian 11, Ubuntu 22.04,
+Arch Linux, and their descendants, with or without systemd.  Planned
+processor architectures are x86_64 and aarch64.  Native Windows builds
+target x86_64 and aarch64 without MSYS2/Cygwin runtime dependencies.
+Cygwin builds target x86_64 and may depend on `cygwin1.dll`.
 
 ## Distribution
 
-Releases will be provided primarily as source tarballs containing the
-program source and documentation files.  Prebuilt distribution packages
-for every suggested platform are out of scope.  Prebuilt binaries are
-currently suggested for FreeBSD, NetBSD, OpenBSD, Linux using musl, and
-macOS, on both x86_64 and aarch64.  Each prebuilt binary release will be
-accompanied by documentation files.
-
-Only verified binary variants will be published; unavailable variants
-will be identified explicitly.  Planned binary archives will include
-the executable, documentation, and a build report.  Source and binary
-archives will be accompanied by a `SHA256SUMS` file.  No released
-artifacts or verified binary variants are available yet.
+Releases will be provided primarily as source tarballs containing
+program source and documentation.  Prebuilt binary archives are
+suggested for FreeBSD, NetBSD, OpenBSD, Linux using musl, and macOS on
+x86_64 and aarch64.  Archives will include the executable,
+documentation, a build report, and a `SHA256SUMS` file.
 
 ## Further help
 
@@ -470,6 +258,3 @@ The project uses the 2-Clause BSD license.
 See [LICENSE.txt](LICENSE.txt) for the full licensing text.
 
 Copyright (c) 2026 Upperstream.
-
-[commits]: .agents/skills/vcs-commit-message-standards/SKILL.md
-[attribution]: .agents/skills/vcs-commit-message-attribution/SKILL.md

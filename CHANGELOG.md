@@ -26,6 +26,9 @@
 
 ### Changed
 
+* Refactor and streamline README.md to eliminate redundancies,
+  consolidating processing rules, CLI options, and exit statuses into a
+  concise user-facing guide.
 * Update contributing guidance in README.md to specify AI agent
   contribution instructions referencing AGENTS.md and project skills.
 * Apply documentation prose and spelling rules to commit-message
