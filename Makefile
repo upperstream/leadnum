@@ -1,0 +1,42 @@
+# This Makefile uses only POSIX make features.
+
+CC =
+CPPFLAGS =
+CFLAGS = -O2
+LDFLAGS =
+LDLIBS =
+
+help:
+	@echo "Available targets:"
+	@echo "  build          Build the licensing-only executable."
+	@echo "  test           Run all available tests."
+	@echo "  test-integration (it)  Build and run the integration tests."
+	@echo "  clean          Remove the executable."
+	@echo "  src/license.c  Generate C source for the licensing text."
+
+build: leadnum
+
+# Add test-unit to the prerequisites when the unit-test suite exists.
+test: test-integration
+
+test-integration: build
+	sh tests/integration/license.sh ./leadnum
+
+it: test-integration
+
+leadnum: src/leadnum.c src/license.c
+	compiler='$(CC)'; \
+	case "$$(uname -s)" in \
+	Linux) : "$${compiler:=musl-gcc}"; linkflags=-static ;; \
+	Darwin) : "$${compiler:=cc}"; linkflags= ;; \
+	*) : "$${compiler:=cc}"; linkflags=-static ;; \
+	esac; \
+	$$compiler $(CPPFLAGS) $(CFLAGS) -std=c17 $(LDFLAGS) \
+	    -o $@ src/leadnum.c src/license.c $(LDLIBS) $$linkflags
+
+clean:
+	rm -f leadnum leadnum.exe
+
+src/license.c: LICENSE.txt tools/license.awk
+	mkdir -p src
+	awk -f tools/license.awk LICENSE.txt > src/license.c

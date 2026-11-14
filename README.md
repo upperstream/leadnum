@@ -16,9 +16,23 @@ canonical output rules.
 
 ## Availability
 
-There is no working executable or installation procedure available
-yet.  The examples below show planned usage and may change before
-release.
+A licensing-only executable is available.  Every invocation prints
+the complete licence to standard output, ignores all arguments, and
+returns status `0`.  It does not rename files.  The intended usage
+below is not implemented yet, and no installation procedure is
+available.
+
+Build and run this initial executable:
+
+    make build
+    ./leadnum
+
+The build requires a C17 compiler, make, and a POSIX shell and
+utilities.  On Linux, the default compiler is `musl-gcc`; elsewhere,
+it is `cc`.
+Override it with a make command-line assignment such as
+`make build CC=musl-gcc`.  Use `make clean` to remove the executable.
+Invocation of `make` without a target prints the available targets.
 
 ## Intended usage
 
@@ -413,11 +427,16 @@ source.  Once installed, it will be available with `man 1 leadnum` or
 
 ## Planned make targets
 
-These targets describe the planned interface, not verified build or
-installation procedures:
+The `help`, `build`, `clean`, `test-integration` (`it`), and `test`
+targets are available.  The current `build` target builds the
+licensing-only executable without unit tests.  There is no unit-test
+suite yet, so `test` currently runs only the integration tests.
+Unit-test gating and the remaining targets describe the planned
+interface, not verified build or installation procedures:
 
 * `make help`: print the available targets.  This is the default target.
-* `make build`: run the unit tests, then build the executable.
+* `make build`: build the executable.  Running unit tests first remains
+  planned.
 * `make clean`: remove the executable and intermediate build files.
 * `make install`: install the artifacts built by `make build` in the
   predefined installation location.  It does not build or test the
@@ -425,9 +444,14 @@ installation procedures:
 * `make test-unit` (or `make ut`): run the unit tests.
 * `make test-integration` (or `make it`): build the executable and run
   the integration tests.
-* `make test`: run both the unit and integration tests.
+* `make test`: run all available tests.  Running both the unit and
+  integration tests remains planned until the unit-test suite exists.
 * `make man`: regenerate the formatted plain-text manual using mandoc.
 * `make dist`: create the source-distribution tarball.
+
+The current integration suite checks the intended full CLI and fails
+for option parsing not yet implemented by the licensing-only program.
+Both test targets return a non-zero status when the suite fails.
 
 See the [build specification](docs/SPEC.md#build-command-contract) for
 the development requirements and build policies.

@@ -4,6 +4,17 @@
 
 ### Added
 
+* Add an initial executable that prints the complete licence to standard
+  output, ignores all arguments, and returns status `0`.
+* Generate the embedded licensing source from `LICENSE.txt` with an awk
+  script, preserving the authoritative text.
+* Add a POSIX Makefile with `help`, `build`, `clean`, `test`, and
+  `test-integration` (`it`) targets.  Unit tests remain planned.
+* Add 50 POSIX shell integration cases for `-L`, `--license`, and
+  `--licence`, covering exact licensing output, option parsing,
+  diagnostics, and unchanged fixture files.
+* Document licensing test invocation and coverage, including failures
+  for full CLI behaviour not yet implemented by the initial executable.
 * Define VCS commit-message standards covering Conventional Commits
   types, imperative wording, a 50-character subject limit, body
   formatting, and separate attribution trailers.

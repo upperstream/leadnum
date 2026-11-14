@@ -1,16 +1,22 @@
 {
     "cSpell.words": [
+      "3rdfile",
       "ence",
       "ense",
+      "esac",
+      "ffilenames",
       "fopen",
       "Fullwidth",
       "getopt",
       "gsub",
+      "hiddenness",
       "leadnum",
+      "linkflags",
       "longopt",
       "mandoc",
       "realfile",
       "realpath",
+      "SIGPIPE",
       "strcmp",
       "suckless"
     ]
