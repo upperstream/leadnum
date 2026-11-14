@@ -456,12 +456,13 @@ Both test targets return a non-zero status when the suite fails.
 See the [build specification](docs/SPEC.md#build-command-contract) for
 the development requirements and build policies.
 
-## Contributing
+## Contributing with AI Agents
 
-Read [AGENTS.md](AGENTS.md) for contribution guidance.  Follow the
-[document standards](.agents/skills/document-standards/SKILL.md),
-[commit-message standards][commits], and
-[attribution rules][attribution] when preparing changes.
+This applies to any work an agent does in this repo -- code,
+documentation, and project scaffolding/maintenance.
+
+Have your agent read [AGENTS.md](./AGENTS.md) first; project-specific
+skills live in [`.agents/skills/`](./.agents/skills/).
 
 ## Licence
 

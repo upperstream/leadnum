@@ -26,6 +26,8 @@
 
 ### Changed
 
+* Update contributing guidance in README.md to specify AI agent
+  contribution instructions referencing AGENTS.md and project skills.
 * Apply documentation prose and spelling rules to commit-message
   subjects and bodies, with commit structure and attribution kept in
   their respective skills.
