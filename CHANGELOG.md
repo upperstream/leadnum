@@ -4,6 +4,9 @@
 
 ### Added
 
+* Add multi-agent development and modification workflow instructions to
+  AGENTS.md, defining subagent delegation for integration test updates,
+  review, implementation, and feedback loops.
 * Add an initial executable that prints the complete licence to standard
   output, ignores all arguments, and returns status `0`.
 * Generate the embedded licensing source from `LICENSE.txt` with an awk

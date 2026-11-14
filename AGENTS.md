@@ -116,6 +116,20 @@ For non-trivial design changes, present options and their trade-offs,
 then obtain the project owner's explicit decision before implementing.
 Keep changes focused and avoid unrelated stylistic rewrites.
 
+## Feature development and modification workflow
+
+Every time a feature is being implemented or modified:
+
+1. Delegate a subagent to update the integration test case.
+2. Delegate another subagent to review the integration test
+   modification.
+3. Delegate yet another subagent to implement or modify the feature.
+4. Delegate yet another subagent to perform the integration test and
+   give feedback to the implementer subagent.
+
+Repeat implementation and testing until the test is successfully
+completed.  If an error sticks consistently, abort the loop.
+
 ## Verification and reporting
 
 The tracked project currently has no program implementation, Makefile,
