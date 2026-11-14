@@ -132,13 +132,13 @@ Repeat implementation and testing until the test is successfully
 completed.  If an error sticks consistently, abort the loop.
 
 At the final stage of feature implementation or modification, delegate a
-document review to Gemini 3.7 Flash or a higher model in order to keep
-documentation concise and essential.
+document review to Gemini 3.7 Flash or a higher model, or to Gemma-4,
+in order to keep documentation concise and essential.
 
 For document-only updates, the loop of implementation, modification,
 and integration testing is not necessary, but document review by
-Gemini 3.7 Flash or a higher model must still be conducted at the final
-stage.
+Gemini 3.7 Flash or a higher model, or by Gemma-4, must still be
+conducted at the final stage.
 
 ## Verification and reporting
 

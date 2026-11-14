@@ -31,6 +31,8 @@
 
 ### Changed
 
+* Permit Gemma-4 as an alternative to Gemini for final-stage document
+  review of feature and documentation changes in AGENTS.md.
 * Leave spelling and sentence spacing in ticket text, filename short
   subjects and subject metadata to contributors, noting that AI agents
   may apply the project conventions automatically.
