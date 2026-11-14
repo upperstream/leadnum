@@ -6,7 +6,14 @@ metadata:
 ---
 
 Apply these standards when writing documentation text files or
-composing commit-message prose:
+composing commit-message prose.
+
+Ticket descriptions and titles, short subjects in filenames, and ticket
+`subject` metadata are exempt from the British-spelling and two-space
+rules below.  Contributors choose their spelling and sentence spacing.
+AI agents may apply those conventions automatically when assisting with
+tickets, even if the contributor chose otherwise.  Other standards and
+ticket format requirements remain applicable.
 
 * Use two spaces after a full stop, except for source files of manual
   pages.  Since documentation text files are intended to be printed

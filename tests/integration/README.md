@@ -1,4 +1,22 @@
-# Licensing integration tests
+# Integration tests
+
+## Issue ticket tests
+
+Run the ticket tool tests from the repository root:
+
+    sh tests/integration/issue.sh
+
+An optional argument selects another copy of `tools/issue.sh`.
+Set `ISSUE_SHELL` to select the shell used to run the tool, for example:
+
+    ISSUE_SHELL=dash sh tests/integration/issue.sh
+    ISSUE_SHELL=bash sh tests/integration/issue.sh
+
+The tests use disposable ticket roots under `TMPDIR`, which must name
+an existing writable directory.  They do not modify repository tickets.
+See the [tool instructions](../../tools/README.md) for its interface.
+
+## Licensing tests
 
 Build the executable and run the licensing tests from the repository
 root with `make test-integration` (or `make it`).  The `make test`

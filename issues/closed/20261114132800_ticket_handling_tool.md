@@ -1,7 +1,7 @@
 ---
 id: 20261114132800
 subject: ticket_handling_tool
-status: open
+status: closed
 ---
 
 # Create a tool to handle issue tickets

@@ -39,7 +39,8 @@ through the skill loader, read its `SKILL.md` file directly.
 In particular:
 
 * Use British spelling, subject to the exceptions in that skill.
-* Use two spaces between sentences on the same line.
+* Use two spaces between sentences on the same line, subject to the
+  exceptions in that skill.
 * Begin every sentence with a capital letter.  Rephrase a sentence that
   would otherwise start with a lower-case proper noun or identifier.
 * Wrap prose at 72 characters, subject to the skill's exceptions.
@@ -141,12 +142,16 @@ stage.
 
 ## Verification and reporting
 
-The tracked project currently has no program implementation, Makefile,
-or test suite.  An untracked Makefile, `src/license.c`, and
-`tools/license.awk` provide experimental licensing-text generation only;
-their acceptance or removal remains pending.  Do not describe proposed
-commands as verified build or test procedures.  Update this section
-with actual commands when the project build and test facilities exist.
+The current executable implements licensing output only.  Use
+`make build` to build it.  Run the licensing integration tests with
+`make test`.  That suite tests intended CLI behaviour not implemented
+yet; record its baseline failures separately from new failures.  Unit
+tests and installation targets remain planned.
+
+Run the ticket tool tests with `sh tests/integration/issue.sh`.
+Set `ISSUE_SHELL` to select another shell for the tool.  These tests
+require a writable `TMPDIR` and use disposable ticket roots; never use
+the repository's own tickets as test fixtures.
 
 For documentation changes:
 

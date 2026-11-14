@@ -5,7 +5,9 @@
       "ense",
       "esac",
       "ffilenames",
+      "Flavored",
       "fopen",
+      "frontmatter",
       "Fullwidth",
       "getopt",
       "gsub",
@@ -14,10 +16,15 @@
       "linkflags",
       "longopt",
       "mandoc",
+      "mkfifo",
+      "nonexistent",
       "realfile",
       "realpath",
       "SIGPIPE",
       "strcmp",
-      "suckless"
+      "suckless",
+      "Texinfo",
+      "UCRT",
+      "writable"
     ]
 }

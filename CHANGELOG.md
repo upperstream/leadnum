@@ -4,6 +4,11 @@
 
 ### Added
 
+* Add `CONTRIBUTING.md` explaining repository-local issue tickets,
+  creation, updates and manual closure instead of GitHub Issues.
+* Add `tools/issue.sh` to create open tickets and append their links to
+  `ISSUES.md`, with prompted input or an editor, editable ticket IDs and
+  short subjects, collision handling, and integration tests.
 * Add multi-agent development and modification workflow instructions to
   AGENTS.md, defining subagent delegation for integration test updates,
   review, implementation, and feedback loops.
@@ -26,6 +31,9 @@
 
 ### Changed
 
+* Leave spelling and sentence spacing in ticket text, filename short
+  subjects and subject metadata to contributors, noting that AI agents
+  may apply the project conventions automatically.
 * Extend the AGENTS.md workflow to require final-stage document review
   by Gemini 3.7 Flash or higher for feature and documentation changes.
 * Refactor and streamline README.md to eliminate redundancies,

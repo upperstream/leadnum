@@ -244,7 +244,12 @@ Both test targets return a non-zero status when the suite fails.
 See the [build specification](docs/SPEC.md#build-command-contract) for
 the development requirements and build policies.
 
-## Contributing with AI Agents
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for the repository-local issue
+workflow, including ticket creation, updates and closure.
+
+### Contributing with AI Agents
 
 This applies to any work an agent does in this repo -- code,
 documentation, and project scaffolding/maintenance.
