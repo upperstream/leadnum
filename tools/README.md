@@ -4,7 +4,8 @@
 
 Run the ticket tool from the directory containing `ISSUES.md` and the
 `issues` directory.  It requires a POSIX shell and standard utilities.
-It creates these paths if they are absent; it does not run Git commands.
+Ticket creation makes these paths if they are absent and does not run
+Git commands.  Closing requires Git and a ticket tracked in its index.
 
 Create an open ticket by supplying a short subject for the filename:
 
@@ -34,9 +35,30 @@ New IDs use the UTC timestamp format `YYYYMMDDhhmmss`.  If an ID already
 exists among open or closed ticket filenames, it is incremented
 numerically until unique.  The ticket is saved as
 `issues/open/ID_SHORT_SUBJECT.md`, and its link and full title are
-appended to `ISSUES.md`.  Existing entries are left unchanged.  This
-tool does not close or move existing tickets.  Run one instance at a
-time; concurrent changes to the ticket root are not coordinated.
+appended to `ISSUES.md`.  Existing entries are left unchanged.
+
+Close an open ticket by its full 14-digit ID or pathname:
+
+    tools/issue.sh close 20261114162351
+    tools/issue.sh close issues/open/20261114162351_closing_ticket.md
+
+Pathnames may be absolute or relative to the current directory, but
+must identify an open ticket in the current ticket root.  The command
+sets its metadata to `status: closed`, moves it to `issues/closed/`
+without changing its filename, and removes its bullet from `ISSUES.md`.
+Other ticket contents and index entries are preserved.  An existing
+destination is not overwritten.  If the issue list cannot be updated,
+the command returns `1` and leaves the original ticket open.
+
+Closing uses `git mv` through the script's `vcs_move` wrapper.  Replace
+that wrapper when adapting the tool to another version control system.
+Only the rename is staged; the metadata and `ISSUES.md` edits remain
+unstaged.  Existing staged content follows the ticket to its new path,
+and unrelated staged changes are preserved.  A failed closure rolls
+back both the move and its staging changes.
+
+Run one instance at a time; concurrent changes to the ticket root are
+not coordinated.  Neither command commits or pushes changes.
 
 Print short help with any of these commands:
 
@@ -46,5 +68,5 @@ Print short help with any of these commands:
     tools/issue.sh --help
 
 Global help flags precede the verb.  Successful operations return `0`;
-invalid command lines return `2`; cancellation and operational failures
-return `1`.
+invalid command lines and tickets not found in this project return `2`;
+cancellation and operational failures return `1`.

@@ -76,24 +76,25 @@ Have any AI agent read [AGENTS.md](AGENTS.md) before making changes.
 ## Close a resolved ticket
 
 Closing a GitHub issue, merging a contribution, or using a closing
-keyword does not update a repository ticket automatically.  The current
-tool supports only ticket creation and help; close tickets manually:
+keyword does not update a repository ticket automatically.  Record the
+resolution and verification results in the ticket, then run the tool
+from the repository root with its full ID or pathname:
 
-1. Record the resolution and verification results in the ticket.
-2. Set `status: closed` in its metadata, retaining its ID and short
-   subject.
-3. Move it from `issues/open/` to `issues/closed/`, keeping the same
-   filename.  Create the destination directory if it is absent.
-4. Remove that ticket's bullet from `ISSUES.md`, leaving other entries
-   unchanged.
-5. Include the ticket move, content changes and index update in your
-   contribution.  Keep the closed file as the issue history.
+    tools/issue.sh close 20261114162351
+    tools/issue.sh close issues/open/20261114162351_closing_ticket.md
 
-For a tracked ticket, the move can be made with these commands.  Replace
-`ID_SHORT_SUBJECT.md` with the ticket's actual filename:
+The command sets `status: closed`, moves the file to `issues/closed/`
+with the same filename, and removes its bullet from `ISSUES.md`.
+It requires a Git-tracked ticket and uses `git mv` to stage only the
+rename.  The metadata and list edits remain unstaged.  If updating the
+list fails, the ticket remains open and staging is restored.  See the
+[tool instructions](tools/README.md) for pathname rules and exit
+statuses.
 
-    mkdir -p issues/closed
-    git mv issues/open/ID_SHORT_SUBJECT.md issues/closed/ID_SHORT_SUBJECT.md
+Include the ticket move, resolution and index update in your
+contribution.  Keep the closed file as the issue history.  The tool
+does not commit or push these changes.  Stage the remaining edits after
+reviewing them.
 
 Before submitting, review both the ticket and index changes, including
 new files and moves.  Make sure every open-list link points to the

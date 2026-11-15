@@ -5,6 +5,7 @@ usage()
 {
 	printf '%s\n' \
 		'Usage: issue.sh add [-e|--editor] SHORT_SUBJECT' \
+		'       issue.sh close ID|TICKET_FILE' \
 		'       issue.sh help' \
 		'       issue.sh -h | -H | --help' \
 		'' \
@@ -16,7 +17,19 @@ usage()
 		'Edit the id (14 ASCII digits), subject (ASCII letters,' \
 		'digits, _ or -) and title; keep status open.' \
 		'Neither id nor subject may be empty.' \
-		'Invalid EDITOR values exit with status 2.'
+		'Invalid EDITOR values exit with status 2.' \
+		'' \
+		'Close an open ticket by its full 14-digit ID or pathname.' \
+		'Paths are absolute or relative to the current directory' \
+		'and must identify a ticket in the current issues/open.' \
+		'Close changes its status, moves it to issues/closed and' \
+		'removes its bullet from ISSUES.md, preserving its filename.' \
+		'Close requires Git and a ticket tracked in its index.' \
+		'Only the rename is staged; closed metadata and ISSUES.md' \
+		'changes remain unstaged.  Add does not require Git.' \
+		'Missing or nonproject tickets exit with status 2.' \
+		'If the issue list cannot be updated, close exits with' \
+		'status 1 and leaves the original ticket open.'
 }
 
 error()
@@ -143,6 +156,145 @@ read_title()
 	error 1 'The ticket requires a top-level title.'
 }
 
+# Rewrite only the status record, leaving the remaining body unread.
+read_close()
+{
+	IFS= read -r line && [ "$line" = --- ] ||
+		error 1 'The ticket must start with frontmatter.'
+	printf '%s\n' "$line" || error 1 'Cannot prepare the closed ticket.'
+	seen_id=0
+	seen_status=0
+	while :; do
+		IFS= read -r line ||
+			error 1 'The ticket frontmatter is incomplete.'
+		case $line in
+		---)
+			[ "$seen_id" -eq 1 ] ||
+				error 1 'The ticket requires a matching id.'
+			[ "$seen_status" -eq 1 ] ||
+				error 1 'The ticket requires an open status.'
+			printf '%s\n' "$line" && cat
+			return
+			;;
+		'id: '*)
+			[ "$seen_id" -eq 0 ] && [ "$line" = "id: $id" ] ||
+				error 1 'The ticket requires one matching id.'
+			seen_id=1
+			;;
+		'status: '*)
+			[ "$seen_status" -eq 0 ] &&
+				[ "$line" = 'status: open' ] ||
+				error 1 'The ticket requires one open status.'
+			seen_status=1
+			line='status: closed'
+			;;
+		esac
+		printf '%s\n' "$line" || error 1 'Cannot prepare the closed ticket.'
+	done
+}
+
+# Replace this wrapper to use another version control system.
+vcs_move()
+{
+	# Git can replace an indexed destination absent from the worktree.
+	vcs_destination=$(git --literal-pathspecs ls-files -- "$2") || return 1
+	[ -z "$vcs_destination" ] || return 1
+	git mv -- "$1" "$2"
+}
+
+# Invoked indirectly by cleanup's exit trap.
+# shellcheck disable=SC2329
+rollback_close()
+{
+	# Do not overwrite or redirect into a newly obstructed source path.
+	[ ! -e "$source" ] && [ ! -L "$source" ] &&
+		[ -f "$file" ] && [ ! -L "$file" ] || return 1
+	vcs_move "$file" "$source" || return 1
+	vcs_moved=0
+	[ -f "$source" ] && [ ! -L "$source" ] || return 1
+	# Before the closed-content swap, these are already the same bytes.
+	# Otherwise restore by rename, retaining the original file's mode too.
+	cmp -s "$source_stage/$ticket_name" "$source" ||
+		mv -f "$source_stage/$ticket_name" "$source" || return 1
+}
+
+close_ticket()
+{
+	[ -f ISSUES.md ] && [ ! -L ISSUES.md ] ||
+		error 1 'The issue list must be a regular file.'
+	[ ! -e "$file" ] && [ ! -L "$file" ] ||
+		error 1 'The closed ticket destination already exists.'
+	[ ! -L issues/closed ] ||
+		error 1 'The closed directory must not be a symbolic link.'
+	mkdir ".leadnum-index.$$" || error 1 'Cannot stage the issue list.'
+	index_stage=.leadnum-index.$$
+	# Keep every non-matching line, including its original LF or EOF.
+	{
+		while :; do
+			terminated=1
+			IFS= read -r line || terminated=0
+			[ "$terminated" -eq 1 ] || [ -n "$line" ] || break
+			case $line in
+			"* [$id]($source) - "*) ;;
+			*)
+				printf '%s' "$line" || exit 1
+				if [ "$terminated" -eq 1 ]; then
+					printf '\n' || exit 1
+				fi
+				;;
+			esac
+			[ "$terminated" -eq 1 ] || break
+		done
+	} < ISSUES.md > "$index_stage/index" ||
+		error 1 'Cannot prepare the issue list.'
+
+	# Keep an original hard link until the issue list commits.  Prepare the
+	# closed bytes privately before moving the unchanged source with Git.
+	# Defer signals across each publication and its ownership bookkeeping.
+	cancelled=0
+	trap 'cancelled=1' HUP INT TERM
+	if [ ! -d issues/closed ]; then
+		mkdir issues/closed ||
+			error 1 'Cannot create the closed directory.'
+		created_closed=1
+	fi
+	mkdir "issues/open/.leadnum-close.$$" ||
+		error 1 'Cannot stage the original ticket.'
+	source_stage=issues/open/.leadnum-close.$$
+	ticket_name=.leadnum-ticket.$$
+	ln "$source" "$source_stage/$ticket_name" ||
+		error 1 'Cannot preserve the original ticket.'
+	mkdir "issues/closed/.leadnum-issue.$$" ||
+		error 1 'Cannot stage the closed ticket.'
+	ticket_stage=issues/closed/.leadnum-issue.$$
+	read_close < "$source" > "$ticket_stage/$ticket_name" ||
+		error 1 'Cannot prepare the closed ticket.'
+	[ "$cancelled" -eq 0 ] || error 1 'Ticket closure cancelled.'
+	[ ! -e "$file" ] && [ ! -L "$file" ] ||
+		error 1 'The closed ticket destination already exists.'
+	if vcs_move "$source" "$file"; then
+		vcs_moved=1
+	else
+		# A failing VCS command may still have moved the worktree file.
+		# Attempt reversal, keeping all recovery files if it cannot finish.
+		if [ ! -e "$source" ] && [ ! -L "$source" ]; then
+			vcs_moved=1
+		fi
+		error 1 'Cannot move the ticket with version control.'
+	fi
+	[ "$cancelled" -eq 0 ] || error 1 'Ticket closure cancelled.'
+	[ -f "$file" ] && [ ! -L "$file" ] ||
+		error 1 'The ticket destination is not a regular file.'
+	# Replacing only the worktree file leaves its original index blob intact.
+	mv -f "$ticket_stage/$ticket_name" "$file" ||
+		error 1 'Cannot publish the closed ticket.'
+	[ "$cancelled" -eq 0 ] || error 1 'Ticket closure cancelled.'
+	mv -f "$index_stage/index" ISSUES.md ||
+		error 1 'Cannot publish the issue list.'
+	committed=1
+	exit 0
+}
+
 OPTIND=1
 while getopts ':hH-:' option; do
 	case $option in
@@ -160,18 +312,60 @@ shift "$((OPTIND - 1))"
 
 case ${1-} in
 help) usage; exit 0 ;;
-add) shift ;;
-*) error 2 'Expected add or help.' ;;
+add|close) operation=$1; shift ;;
+*) error 2 'Expected add, close or help.' ;;
 esac
 # Only editor flags are options here: help-looking subjects remain literal.
 editor_mode=0
-case ${1-} in
--e|--editor) editor_mode=1; shift ;;
-esac
-[ "$#" -eq 1 ] || error 2 'Expected one short subject.'
-subject=$1
-check_subject "$subject" 2
-[ "$editor_mode" -eq 0 ] || find_editor
+if [ "$operation" = close ]; then
+	[ "$#" -eq 1 ] || error 2 'Expected one ticket id or pathname.'
+	case $1 in
+	*/*)
+		[ -f "$1" ] && [ ! -L "$1" ] ||
+			error 2 'The open ticket was not found.'
+		# Resolve the operand from the invocation directory, not by basename.
+		ticket_path=$1
+		case $ticket_path in
+		/*) ;;
+		*) ticket_path=$(pwd -P)/$ticket_path ;;
+		esac
+		directory=$(CDPATH='' cd -P "${ticket_path%/*}" && pwd -P) ||
+			error 2 'Cannot resolve the ticket directory.'
+		open_directory=$(CDPATH='' cd -P issues/open && pwd -P) ||
+			error 2 'The open ticket directory was not found.'
+		[ "$directory" = "$open_directory" ] ||
+			error 2 'The ticket is not open in this project.'
+		source=issues/open/${1##*/}
+		id=${source##*/}
+		id=${id%%_*}
+		;;
+	*)
+		id=$1
+		source=
+		;;
+	esac
+	[ "${#id}" -eq 14 ] || error 2 'Expected a fourteen-digit ticket id.'
+	case $id in
+	*[!0123456789]*) error 2 'Expected a fourteen-digit ticket id.' ;;
+	esac
+	if [ -z "$source" ]; then
+		for existing in issues/open/"$id"_*.md; do
+			[ -f "$existing" ] && [ ! -L "$existing" ] || continue
+			[ -z "$source" ] || error 2 'The ticket id is ambiguous.'
+			source=$existing
+		done
+	fi
+	[ -n "$source" ] || error 2 'The open ticket was not found.'
+	file=issues/closed/${source##*/}
+else
+	case ${1-} in
+	-e|--editor) editor_mode=1; shift ;;
+	esac
+	[ "$#" -eq 1 ] || error 2 'Expected one short subject.'
+	subject=$1
+	check_subject "$subject" 2
+	[ "$editor_mode" -eq 0 ] || find_editor
+fi
 
 # Keep temporary input private, without requiring caller configuration.
 umask 077
@@ -185,6 +379,8 @@ esac
 mkdir "$work" || error 1 'Cannot create a temporary directory.'
 index_stage=
 ticket_stage=
+source_stage=
+vcs_moved=0
 published=0
 committed=0
 created_issues=0
@@ -194,10 +390,20 @@ created_closed=0
 # shellcheck disable=SC2329
 cleanup()
 {
+	if [ "$vcs_moved" -eq 1 ] && [ "$committed" -eq 0 ]; then
+		if ! rollback_close; then
+			printf '%s %s\n' \
+				'issue.sh: ERROR: Cannot restore the open ticket; backup:' \
+				"$source_stage/$ticket_name" >&2
+			# Do not delete the backup or other transaction artifacts.
+			return
+		fi
+	fi
 	if [ "$published" -eq 1 ] && [ "$committed" -eq 0 ]; then
 		rm -f "$file"
 	fi
 	[ -z "$ticket_stage" ] || rm -rf "$ticket_stage"
+	[ -z "$source_stage" ] || rm -rf "$source_stage"
 	[ -z "$index_stage" ] || rm -rf "$index_stage"
 	if [ "$committed" -eq 0 ]; then
 		[ "$created_closed" -eq 0 ] || rmdir issues/closed 2>/dev/null
@@ -208,6 +414,8 @@ cleanup()
 }
 trap 'cleanup' 0
 trap 'error 1 "Ticket creation cancelled."' HUP INT TERM
+
+[ "$operation" != close ] || close_ticket
 
 if [ "$editor_mode" -eq 0 ]; then
 	printf '%s' 'Issue title: ' >&2

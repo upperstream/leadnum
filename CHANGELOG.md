@@ -4,6 +4,11 @@
 
 ### Added
 
+* Add `tools/issue.sh close` to close tickets by ID or pathname, move
+  them to `issues/closed/`, and remove their open-list entries,
+  retaining the original open ticket if the list update fails.
+* Wrap ticket moves in `vcs_move`, using `git mv` to stage only the
+  rename while leaving closure edits unstaged and retaining rollback.
 * Add `CONTRIBUTING.md` explaining repository-local issue tickets,
   creation, updates and manual closure instead of GitHub Issues.
 * Add `tools/issue.sh` to create open tickets and append their links to
