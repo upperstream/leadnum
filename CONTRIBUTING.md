@@ -17,10 +17,10 @@ GitHub issue numbers and closing keywords do not manage these files.
 ## Find or create a ticket
 
 Check the [open ticket list](ISSUES.md) and existing closed tickets
-before creating a duplicate.  To add a ticket, run this command from the
-repository root:
+before creating a duplicate.  To open a ticket, run this command from
+the repository root:
 
-    tools/issue.sh add describe_problem
+    tools/issue.sh open describe_problem
 
 The short subject is used in the filename.  It must be non-empty and
 contain only ASCII letters, digits, underscores or hyphens.  Enter a
@@ -30,7 +30,7 @@ title prompt or Ctrl-c cancels creation.
 
 Alternatively, write the ticket in an editor:
 
-    EDITOR=vi tools/issue.sh add --editor describe_problem
+    EDITOR=vi tools/issue.sh open --editor describe_problem
 
 The `-e` option is equivalent to `--editor`.  Set `EDITOR` to one
 executable, not a command with arguments.  You may edit the template's

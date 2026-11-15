@@ -4,7 +4,7 @@
 usage()
 {
 	printf '%s\n' \
-		'Usage: issue.sh add [-e|--editor] SHORT_SUBJECT' \
+		'Usage: issue.sh open [-e|--editor] SHORT_SUBJECT' \
 		'       issue.sh close ID|TICKET_FILE' \
 		'       issue.sh help' \
 		'       issue.sh -h | -H | --help' \
@@ -26,7 +26,7 @@ usage()
 		'removes its bullet from ISSUES.md, preserving its filename.' \
 		'Close requires Git and a ticket tracked in its index.' \
 		'Only the rename is staged; closed metadata and ISSUES.md' \
-		'changes remain unstaged.  Add does not require Git.' \
+		'changes remain unstaged.  Open does not require Git.' \
 		'Missing or nonproject tickets exit with status 2.' \
 		'If the issue list cannot be updated, close exits with' \
 		'status 1 and leaves the original ticket open.'
@@ -312,8 +312,8 @@ shift "$((OPTIND - 1))"
 
 case ${1-} in
 help) usage; exit 0 ;;
-add|close) operation=$1; shift ;;
-*) error 2 'Expected add, close or help.' ;;
+open|close) operation=$1; shift ;;
+*) error 2 'Expected open, close or help.' ;;
 esac
 # Only editor flags are options here: help-looking subjects remain literal.
 editor_mode=0

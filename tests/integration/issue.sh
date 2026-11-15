@@ -172,6 +172,21 @@ finish_case()
 	fi
 }
 
+check_help()
+{
+	if ! grep -F -e 'issue.sh open [-e|--editor] SHORT_SUBJECT' \
+		"$case_home/stdout" > /dev/null; then
+		printf '%s\n' '  Help must advertise the open command.' >&2
+		ok=0
+	fi
+	if grep -E -i -e '(^|[^[:alnum:]_])add([^[:alnum:]_]|$)' \
+		"$case_home/stdout" > /dev/null; then
+		printf '%s\n' '  Help must not advertise the old add command.' \
+			>&2
+		ok=0
+	fi
+}
+
 for option in help -h -H --help; do
 	new_case "$option prints help without mutations"
 	run_issue "$option"
@@ -187,11 +202,12 @@ for option in help -h -H --help; do
 		printf '%s\n' '  Help unexpectedly invoked date.' >&2
 		ok=0
 	fi
+	check_help
 	check_tree
 	finish_case
 done
 
-new_case 'Prompted add preserves details and appends the index entry'
+new_case 'Prompted open preserves details and appends the index entry'
 printf '%s\n' 'Preserve prompted input' \
 	'First detail line with a literal \backslash.' '' \
 	'## Further details' '  Indented detail with trailing spaces.  ' \
@@ -217,7 +233,7 @@ printf '%s%s%s\n' '* [20261114132800]' \
 	' - Preserve prompted input' \
 	>> "$case_home/expected/ISSUES.md"
 printf '%s\n' 'UTC +%Y%m%d%H%M%S' > "$case_home/expected-date"
-run_issue add basic-ticket_1
+run_issue open basic-ticket_1
 if ! cmp "$case_home/expected-date" "$case_home/date.log" >&2; then
 	printf '%s\n' '  Expected one UTC timestamp request.' >&2
 	ok=0
@@ -327,14 +343,43 @@ reject_usage()
 	finish_case
 }
 
-new_case 'Repeated adds in the same second receive distinct ids'
+check_rejected_add()
+{
+	printf '%s\n' 'issue.sh: ERROR: Expected open, close or help.' \
+		> "$case_home/expected-diagnostic"
+	if ! cmp "$case_home/expected-diagnostic" "$case_home/stderr" >&2; then
+		printf '%s\n' '  Expected an unknown-command diagnostic for add.' \
+			>&2
+		ok=0
+	fi
+	if [ -s "$case_home/stdout" ]; then
+		printf '%s\n' '  Rejected add produced standard output.' >&2
+		ok=0
+	fi
+	check_no_date
+	check_tree
+}
+
+for old_form in bare subject; do
+	new_case "The old add command is rejected: $old_form"
+	printf '%s\n' 'Must not create a ticket' 'Unconsumed details' \
+		> "$case_home/input"
+	case $old_form in
+	bare) run_expect 2 add ;;
+	subject) run_expect 2 add old-subject ;;
+	esac
+	check_rejected_add
+	finish_case
+done
+
+new_case 'Repeated opens in the same second receive distinct ids'
 printf '%s\n' 'First title' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 20261114132800 repeated 'First title'
-run_expect 0 add repeated
+run_expect 0 open repeated
 printf '%s\n' 'Second title' > "$case_home/input"
 expect_ticket 20261114132801 repeated 'Second title'
-run_expect 0 add repeated
+run_expect 0 open repeated
 check_tree
 finish_case
 
@@ -346,7 +391,7 @@ printf '\n' >> "$case_home/expected/ISSUES.md"
 printf '%s\n' 'Separate index entry' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 20261114132800 newline 'Separate index entry'
-run_expect 0 add newline
+run_expect 0 open newline
 check_tree
 finish_case
 
@@ -357,7 +402,7 @@ snapshot
 printf '%s\n' 'Different subject' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 20261114132801 fresh 'Different subject'
-run_expect 0 add fresh
+run_expect 0 open fresh
 check_tree
 finish_case
 
@@ -368,7 +413,7 @@ snapshot
 printf '%s\n' 'Closed collision' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 20261114132801 fresh 'Closed collision'
-run_expect 0 add fresh
+run_expect 0 open fresh
 check_tree
 finish_case
 
@@ -382,7 +427,7 @@ snapshot
 printf '%s\n' 'Skip every reserved id' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 20261114132804 fresh 'Skip every reserved id'
-run_expect 0 add fresh
+run_expect 0 open fresh
 check_tree
 finish_case
 
@@ -394,7 +439,7 @@ snapshot
 printf '%s\n' 'Numeric increment' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 20261231235960 numeric 'Numeric increment'
-run_expect 0 add numeric
+run_expect 0 open numeric
 check_tree
 finish_case
 
@@ -408,7 +453,7 @@ snapshot
 printf '%s\n' 'Leading zeroes' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 00010101000010 padded 'Leading zeroes'
-run_expect 0 add padded
+run_expect 0 open padded
 check_tree
 finish_case
 
@@ -422,7 +467,7 @@ for body_kind in empty unterminated; do
 	fi
 	cat "$case_home/body" >> "$case_home/input"
 	expect_ticket 20261114132800 eof-details 'EOF details'
-	run_expect 0 add eof-details
+	run_expect 0 open eof-details
 	check_tree
 	finish_case
 done
@@ -436,32 +481,32 @@ printf '%s\n' '# Open tickets' '' > "$case_home/expected/ISSUES.md"
 printf '%s\n' 'New root' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 20261114132800 new-root 'New root'
-run_expect 0 add new-root
+run_expect 0 open new-root
 check_tree
 finish_case
 
 reject_usage 'No verb is a usage error'
 reject_usage 'An unknown verb is a usage error' unknown
-reject_usage 'Add requires a short subject' add
-reject_usage 'Add rejects extra operands' add good extra
-reject_usage 'An empty short subject is rejected' add ''
+reject_usage 'Open requires a short subject' open
+reject_usage 'Open rejects extra operands' open good extra
+reject_usage 'An empty short subject is rejected' open ''
 for subject in 'with space' 'with.dot' 'path/name' '../escape' \
 	'with:colon' 'with*glob' 'with?glob'; do
-	reject_usage "Invalid short subject: $subject" add "$subject"
+	reject_usage "Invalid short subject: $subject" open "$subject"
 done
-reject_usage 'A newline in the short subject is rejected' add 'caf
+reject_usage 'A newline in the short subject is rejected' open 'caf
 tag'
 # UTF-8 bytes must be rejected even when the locale is C.
 non_ascii=$(printf 'caf\303\251')
-reject_usage 'A non-ASCII short subject is rejected' add "$non_ascii"
+reject_usage 'A non-ASCII short subject is rejected' open "$non_ascii"
 reject_usage 'An unknown global short option is rejected' -q
 reject_usage 'An unknown global long option is rejected' --unknown
 reject_usage 'A help abbreviation is rejected' --hel
 reject_usage 'A help option with a value is rejected' --help=yes
-reject_usage 'Help after add does not bypass operand validation' \
-	add good --help
-reject_usage 'Short help after add does not bypass operand validation' \
-	add good -h
+reject_usage 'Help after open does not bypass operand validation' \
+	open good --help
+reject_usage 'Short help after open does not bypass operand validation' \
+	open good -h
 reject_usage 'A global help flag after a verb is not global help' \
 	unknown --help
 
@@ -470,7 +515,7 @@ for subject in help -h -H --help ASCII_09-end; do
 	printf '%s\n' 'Literal subject' > "$case_home/input"
 	: > "$case_home/body"
 	expect_ticket 20261114132800 "$subject" 'Literal subject'
-	run_expect 0 add "$subject"
+	run_expect 0 open "$subject"
 	check_tree
 	finish_case
 done
@@ -482,6 +527,7 @@ for option in -h -H --help; do
 		printf '%s\n' '  Expected help output without diagnostics.' >&2
 		ok=0
 	fi
+	check_help
 	check_no_date
 	check_tree
 	finish_case
@@ -492,7 +538,7 @@ for title_kind in eof empty; do
 	if [ "$title_kind" = empty ]; then
 		printf '\nUnused details\n' > "$case_home/input"
 	fi
-	run_expect 1 add cancelled
+	run_expect 1 open cancelled
 	check_no_date
 	check_tree
 	finish_case
@@ -500,7 +546,7 @@ done
 
 new_case 'A whitespace-only prompted title aborts without changes'
 printf ' \t  \nUnused details\n' > "$case_home/input"
-run_expect 1 add blank-title
+run_expect 1 open blank-title
 check_no_date
 check_tree
 finish_case
@@ -508,7 +554,7 @@ finish_case
 new_case 'Title EOF in a new root does not create directories or index'
 rm -rf "$case_dir/issues" "$case_dir/ISSUES.md"
 snapshot
-run_expect 1 add cancelled
+run_expect 1 open cancelled
 check_no_date
 check_tree
 finish_case
@@ -552,7 +598,7 @@ for phase in title details; do
 		exit 1
 	) > "$case_home/sender.stdout" 2> "$case_home/sender.stderr" &
 	sender=$!
-	run_expect 1 add interrupted
+	run_expect 1 open interrupted
 	if ! wait "$sender"; then
 		cat "$case_home/sender.stderr" >&2
 		ok=0
@@ -569,7 +615,7 @@ printf '%s\n' 'Index-path sentinel.' > "$case_dir/ISSUES.md/sentinel"
 snapshot
 printf '%s\n' 'Cannot publish index' 'Ticket must not remain.' \
 	> "$case_home/input"
-run_expect 1 add index-failure
+run_expect 1 open index-failure
 check_tree
 finish_case
 
@@ -578,7 +624,7 @@ rm -rf "$case_dir/issues/open"
 printf '%s\n' 'Open-path sentinel.' > "$case_dir/issues/open"
 snapshot
 printf '%s\n' 'Cannot publish ticket' > "$case_home/input"
-run_expect 1 add directory-failure
+run_expect 1 open directory-failure
 check_tree
 finish_case
 
@@ -587,7 +633,7 @@ mkdir "$case_home/bin"
 printf '%s\n' '#!/bin/sh' 'exit 1' > "$case_home/bin/date"
 chmod +x "$case_home/bin/date"
 printf '%s\n' 'No timestamp' > "$case_home/input"
-run_expect 1 add date-failure
+run_expect 1 open date-failure
 check_tree
 finish_case
 
@@ -595,7 +641,7 @@ new_case 'An unusable temporary directory leaves ticket root unchanged'
 rmdir "$case_home/tmp"
 printf '%s\n' 'Temporary-path sentinel.' > "$case_home/tmp"
 printf '%s\n' 'No temporary storage' > "$case_home/input"
-run_expect 1 add temporary-failure
+run_expect 1 open temporary-failure
 check_no_date
 check_tree
 finish_case
@@ -607,7 +653,7 @@ case_dir=$case_home/root
 printf '%s\n' 'Spaced path' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 20261114132800 spaced-path 'Spaced path'
-run_expect 0 add spaced-path
+run_expect 0 open spaced-path
 check_tree
 finish_case
 
@@ -616,7 +662,7 @@ printf '%s\n' 'Default temporary storage' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 20261114132800 default-tmp 'Default temporary storage'
 without_tmpdir=1
-run_expect 0 add default-tmp
+run_expect 0 open default-tmp
 without_tmpdir=0
 check_tree
 finish_case
@@ -627,7 +673,7 @@ if grep -i -e '^C\.UTF-8$' -e '^C\.utf8$' "$case_home/locales" \
 	> /dev/null; then
 	printf '%s\n' 'Must not create a ticket' > "$case_home/input"
 	issue_locale=C.UTF-8
-	run_expect 2 add "$non_ascii"
+	run_expect 2 open "$non_ascii"
 	issue_locale=C
 	check_no_date
 	check_tree
@@ -781,10 +827,23 @@ expect_edit()
 }
 
 for editor_flag in -e --editor; do
+	new_editor_case \
+		"The old add command rejects $editor_flag with a subject"
+	run_editor 2 add "$editor_flag" cli-slug
+	check_rejected_add
+	if [ -s "$case_home/editor.log" ]; then
+		printf '%s\n' '  Rejected add unexpectedly invoked the editor.' \
+			>&2
+		ok=0
+	fi
+	finish_case
+done
+
+for editor_flag in -e --editor; do
 	new_editor_case "$editor_flag accepts an editor executable on PATH"
 	editor_value=fixture-editor
 	expect_edit 20261114132800 cli-slug 'Edited title'
-	run_editor 0 add "$editor_flag" cli-slug
+	run_editor 0 open "$editor_flag" cli-slug
 	check_editor_called
 	check_tree
 	finish_case
@@ -795,7 +854,7 @@ editor_action=noop
 printf '%s\n' '---' 'id: 20261114132800' 'subject: cli-slug' \
 	'status: open' '---' '' '# cli-slug' '' > "$case_home/edit.md"
 expect_edit 20261114132800 cli-slug cli-slug
-run_editor 0 add -e cli-slug
+run_editor 0 open -e cli-slug
 check_editor_called
 check_tree
 finish_case
@@ -807,7 +866,7 @@ case_dir=$case_home/root
 mv "$case_home/bin/fixture-editor" "$case_home/bin/editor with spaces"
 editor_value=$case_home/bin/editor\ with\ spaces
 expect_edit 20261114132800 cli-slug 'Edited title'
-run_editor 0 add --editor cli-slug
+run_editor 0 open --editor cli-slug
 check_editor_called
 check_tree
 finish_case
@@ -817,7 +876,7 @@ for edited_id in 12345678901234 00000000000008; do
 		"Edited id and subject set filename and index: $edited_id"
 	write_edit "$edited_id" Renamed_09-subject open 'Changed title'
 	expect_edit "$edited_id" Renamed_09-subject 'Changed title'
-	run_editor 0 add -e cli-slug
+	run_editor 0 open -e cli-slug
 	check_editor_called
 	check_tree
 	finish_case
@@ -826,7 +885,7 @@ done
 new_editor_case 'An unchanged edited id may accompany a changed subject'
 write_edit 20261114132800 new-subject open 'Same id, new subject'
 expect_edit 20261114132800 new-subject 'Same id, new subject'
-run_editor 0 add --editor cli-slug
+run_editor 0 open --editor cli-slug
 check_editor_called
 check_tree
 finish_case
@@ -840,7 +899,7 @@ snapshot
 write_edit 00000000000010 edited-subject open 'Edited collision'
 expect_edit 00000000000010 edited-subject 'Edited collision'
 write_edit 00000000000008 edited-subject open 'Edited collision'
-run_editor 0 add -e cli-slug
+run_editor 0 open -e cli-slug
 check_editor_called
 check_tree
 finish_case
@@ -850,7 +909,7 @@ printf '%s\n' 'Reserved maximum id.' \
 	> "$case_dir/issues/closed/99999999999999_existing.md"
 snapshot
 write_edit 99999999999999 overflow-subject open 'No available id'
-run_editor 1 add -e cli-slug
+run_editor 1 open -e cli-slug
 check_editor_called
 check_tree
 finish_case
@@ -908,7 +967,7 @@ for invalid_edit in missing-id empty-id short-id long-id non-ASCII-id \
 			'status: open' '' '# Title' > "$case_home/edit.md"
 		;;
 	esac
-	run_editor 1 add --editor cli-slug
+	run_editor 1 open --editor cli-slug
 	check_editor_called
 	check_tree
 	finish_case
@@ -921,7 +980,7 @@ for editor_action in fail interrupt; do
 	'Editor fail '*) editor_action=fail ;;
 	*) editor_action=interrupt ;;
 	esac
-	run_editor 1 add -e cli-slug
+	run_editor 1 open -e cli-slug
 	check_editor_called
 	check_tree
 	finish_case
@@ -944,7 +1003,7 @@ for bad_editor in unset empty missing non-executable directory arguments \
 		editor_value="$editor_value; touch EDITOR-EVAL-MUST-NOT-RUN"
 		;;
 	esac
-	run_editor 2 add --editor cli-slug
+	run_editor 2 open --editor cli-slug
 	check_no_date
 	if [ -s "$case_home/editor.log" ]; then
 		printf '%s\n' '  Invalid EDITOR was unexpectedly invoked.' >&2
@@ -987,7 +1046,7 @@ IFS= read -r parent < "${0%/*}/../pid"
 kill -s TERM "$parent"
 EOF
 printf '%s\n' 'Cancel before commit' > "$case_home/input"
-run_expect 1 add before-commit
+run_expect 1 open before-commit
 check_fault
 check_tree
 finish_case
@@ -1001,7 +1060,7 @@ EOF
 printf '%s\n' 'Committed ticket' > "$case_home/input"
 : > "$case_home/body"
 expect_ticket 20261114132800 after-commit 'Committed ticket'
-run_expect 0 add after-commit
+run_expect 0 open after-commit
 check_fault
 check_tree
 finish_case
@@ -1021,7 +1080,7 @@ printf '%s\n' 'Injected index rename failure.' >&2
 exit 1
 EOF
 	printf '%s\n' 'Failed publication' > "$case_home/input"
-	run_expect 1 add directory-cleanup
+	run_expect 1 open directory-cleanup
 	check_fault
 	check_tree
 	finish_case
@@ -1040,7 +1099,7 @@ ln -s "${0%/*}/../foreign" "$destination" || exit 91
 exec ln "$@"
 EOF
 printf '%s\n' 'Do not index a directory' > "$case_home/input"
-run_expect 1 add directory-race
+run_expect 1 open directory-race
 check_fault
 check_tree
 # Do not demand concurrent-writer isolation or removal of a redirected

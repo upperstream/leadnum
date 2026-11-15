@@ -36,6 +36,8 @@
 
 ### Changed
 
+* Rename `tools/issue.sh add` to `tools/issue.sh open` without retaining
+  the old verb as an alias, and update the instructions and tests.
 * Permit Gemma-4 as an alternative to Gemini for final-stage document
   review of feature and documentation changes in AGENTS.md.
 * Leave spelling and sentence spacing in ticket text, filename short

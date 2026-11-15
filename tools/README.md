@@ -9,7 +9,7 @@ Git commands.  Closing requires Git and a ticket tracked in its index.
 
 Create an open ticket by supplying a short subject for the filename:
 
-    tools/issue.sh add ticket_handling_tool
+    tools/issue.sh open ticket_handling_tool
 
 Enter the full issue title at the first prompt, then enter its details.
 End the details with EOF (Ctrl-d on Unix-like terminals).  EOF at the
@@ -17,7 +17,9 @@ title prompt or Ctrl-c cancels creation with status `1`.
 
 To write the ticket in an editor instead:
 
-    EDITOR=vi tools/issue.sh add --editor ticket_handling_tool
+    EDITOR=vi tools/issue.sh open --editor ticket_handling_tool
+
+The `open` verb replaces `add`; the old verb is not supported.
 
 The `-e` option is equivalent to `--editor`.  The `EDITOR` value must be
 a single executable name or path, not a command with arguments.  Paths
