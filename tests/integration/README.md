@@ -14,7 +14,7 @@ Set `ISSUE_SHELL` to select the shell used to run the tool, for example:
 
 The tests use disposable ticket roots under `TMPDIR`, which must name
 an existing writable directory.  They do not modify repository tickets.
-The close tests require Git and initialise disposable repositories
+The ticket tests require Git and initialise disposable repositories
 to check staging, file contents and rollback.  One fixture creates a
 baseline commit to verify a staged rename against existing history.
 See the [tool instructions](../../tools/README.md) for its interface.

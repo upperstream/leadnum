@@ -41,8 +41,10 @@ exit statuses.
 The tool generates a 14-digit UTC timestamp ID, incrementing it
 numerically if an open or closed ticket already uses it.  It writes
 `issues/open/ID_SHORT_SUBJECT.md` and appends the ticket's link and full
-title to `ISSUES.md`.  It does not stage, commit or push these changes.
-Run only one instance at a time.
+title to `ISSUES.md`.  Opening requires Git and stages the new ticket
+and updated list, including any existing worktree edits to the list.
+Unrelated staged changes are preserved.  The tool does not commit or
+push changes.  Run only one instance at a time.
 
 Describe the problem or proposed improvement clearly.  For a bug,
 include reproduction steps, expected and actual behaviour, and relevant
@@ -85,11 +87,13 @@ from the repository root with its full ID or pathname:
 
 The command sets `status: closed`, moves the file to `issues/closed/`
 with the same filename, and removes its bullet from `ISSUES.md`.
-It requires a Git-tracked ticket and uses `git mv` to stage only the
-rename.  The metadata and list edits remain unstaged.  If updating the
-list fails, the ticket remains open and staging is restored.  See the
-[tool instructions](tools/README.md) for pathname rules and exit
-statuses.
+It requires a Git-tracked ticket and uses `git mv` to stage the rename,
+preserving the ticket's previously staged contents.  It also stages the
+updated list, including any existing worktree edits to it.  The closed
+metadata and other worktree-only ticket edits remain unstaged.
+If updating or staging fails, the operation is rolled back and previous
+staging is restored.  See the [tool instructions](tools/README.md) for
+pathname rules and exit statuses.
 
 Include the ticket move, resolution and index update in your
 contribution.  Keep the closed file as the issue history.  The tool

@@ -7,8 +7,8 @@
 * Add `tools/issue.sh close` to close tickets by ID or pathname, move
   them to `issues/closed/`, and remove their open-list entries,
   retaining the original open ticket if the list update fails.
-* Wrap ticket moves in `vcs_move`, using `git mv` to stage only the
-  rename while leaving closure edits unstaged and retaining rollback.
+* Wrap ticket moves in `vcs_move`, using `git mv` to stage the rename
+  while leaving ticket metadata edits unstaged and retaining rollback.
 * Add `CONTRIBUTING.md` explaining repository-local issue tickets,
   creation, updates and manual closure instead of GitHub Issues.
 * Add `tools/issue.sh` to create open tickets and append their links to
@@ -36,6 +36,12 @@
 
 ### Changed
 
+* Require Git when opening tickets and stage the new ticket and updated
+  `ISSUES.md`.  Closing also stages the updated list while preserving
+  previously staged ticket contents and unrelated staged changes.
+* Roll back ticket and list changes and restore the previous Git index
+  if automatic staging fails, including partial staging and interrupted
+  publication.  Isolate Git operations for future backend adaptation.
 * Rename `tools/issue.sh add` to `tools/issue.sh open` without retaining
   the old verb as an alias, and update the instructions and tests.
 * Permit Gemma-4 as an alternative to Gemini for final-stage document

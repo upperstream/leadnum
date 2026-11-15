@@ -23,6 +23,7 @@ esac
 [ -f "$program" ] || fail "Script not found: $program"
 command -v "$issue_shell" > /dev/null 2>&1 ||
 	fail "Shell not found: $issue_shell"
+command -v git > /dev/null 2>&1 || fail 'Git is required for ticket tests.'
 
 # Never reuse an existing directory or write fixtures in the repository.
 [ -n "${TMPDIR:-}" ] || fail 'TMPDIR must name a disposable directory.'
@@ -91,6 +92,7 @@ new_case()
 	: > "$case_home/input"
 	: > "$case_home/date.log"
 	cp -R "$case_dir" "$case_home/expected"
+	git -C "$case_dir" init -q || fail 'Cannot initialise ticket fixture.'
 	ok=1
 }
 
@@ -207,7 +209,69 @@ for option in help -h -H --help; do
 	finish_case
 done
 
-new_case 'Prompted open preserves details and appends the index entry'
+# Give open distinct staged, unstaged and untracked unrelated contents.
+# Compare the complete index, not just a staged pathname or status label.
+stage_open_fixture()
+{
+	git -C "$case_dir" add -- ISSUES.md notes.txt issues/open issues/closed ||
+		fail 'Cannot stage open fixture.'
+	printf '%s\n' 'Unrelated staged notes.' >> "$case_dir/notes.txt"
+	printf '%s\n' 'Unrelated staged ticket detail.' \
+		>> "$case_dir/issues/open/20261113090000_existing.md"
+	git -C "$case_dir" add -- notes.txt \
+		issues/open/20261113090000_existing.md ||
+		fail 'Cannot stage unrelated fixture changes.'
+	printf '%s\n' 'Unrelated unstaged notes.' >> "$case_dir/notes.txt"
+	printf '%s\n' 'Unrelated unstaged ticket detail.' \
+		>> "$case_dir/issues/open/20261113090000_existing.md"
+	printf '%s\n' 'Unrelated untracked contents.' \
+		> "$case_dir/untracked.txt"
+	printf '%s\n' 'Prior unstaged issue-list note.' >> "$case_dir/ISSUES.md"
+	for path in notes.txt issues/open/20261113090000_existing.md \
+		untracked.txt ISSUES.md; do
+		cp "$case_dir/$path" "$case_home/expected/$path"
+	done
+	git -C "$case_dir" ls-files --stage | sort > "$case_home/before-git-index"
+	cp "$case_dir/.git/index" "$case_home/before-index-bytes"
+}
+
+check_open_git_index()
+{
+	opened_file=$1
+	tab=$(printf '\t')
+	{
+		while IFS= read -r entry; do
+			case $entry in
+			*"${tab}ISSUES.md") ;;
+			*) printf '%s\n' "$entry" ;;
+			esac
+		done < "$case_home/before-git-index"
+		for path in ISSUES.md "$opened_file"; do
+			blob=$(git -C "$case_dir" hash-object --no-filters -- \
+				"$case_home/expected/$path") || exit 1
+			printf '100644 %s 0\t%s\n' "$blob" "$path"
+		done
+	} | sort > "$case_home/expected-git-index"
+	git -C "$case_dir" ls-files --stage | sort > "$case_home/after-git-index"
+	if ! cmp "$case_home/expected-git-index" \
+		"$case_home/after-git-index" >&2; then
+		printf '%s\n' \
+			'  Open must stage only the new ticket and updated ISSUES.md.' >&2
+		ok=0
+	fi
+	printf '%s\n' issues/open/20261113090000_existing.md notes.txt \
+		> "$case_home/expected-unstaged-paths"
+	git -C "$case_dir" diff --name-only > "$case_home/unstaged-paths"
+	if ! cmp "$case_home/expected-unstaged-paths" \
+		"$case_home/unstaged-paths" >&2; then
+		printf '%s\n' \
+			'  Only unrelated pre-existing worktree edits may remain unstaged.' >&2
+		ok=0
+	fi
+}
+
+new_case 'Prompted open stages the ticket and list, preserving other changes'
+stage_open_fixture
 printf '%s\n' 'Preserve prompted input' \
 	'First detail line with a literal \backslash.' '' \
 	'## Further details' '  Indented detail with trailing spaces.  ' \
@@ -238,6 +302,7 @@ if ! cmp "$case_home/expected-date" "$case_home/date.log" >&2; then
 	printf '%s\n' '  Expected one UTC timestamp request.' >&2
 	ok=0
 fi
+check_open_git_index issues/open/20261114132800_basic-ticket_1.md
 check_tree
 finish_case
 
@@ -265,13 +330,17 @@ run_expect()
 			"$case_home/pid" "$issue_shell" "$program" "$@"
 	) < "$case_home/input" > "$case_home/stdout" \
 		2> "$case_home/stderr" || status=$?
-	if [ "$status" -ne "$expected_status" ]; then
+	# A Git prerequisite refusal need not prescribe an unsettled status.
+	if [ "$expected_status" = nonzero ] && [ "$status" -ne 0 ]; then
+		expected_status=$status
+	fi
+	if [ "$status" != "$expected_status" ]; then
 		printf '  Expected status %s; got %s.\n' \
 			"$expected_status" "$status" >&2
 		cat "$case_home/stderr" >&2
 		ok=0
 	fi
-	if [ "$expected_status" -ne 0 ] && [ ! -s "$case_home/stderr" ]; then
+	if [ "$expected_status" != 0 ] && [ ! -s "$case_home/stderr" ]; then
 		printf '%s\n' '  Expected an error or cancellation message.' \
 			>&2
 		ok=0
@@ -330,6 +399,17 @@ check_no_date()
 		ok=0
 	fi
 }
+
+new_case 'Prompted open requires Git and leaves a non-Git root unchanged'
+rm -rf "$case_dir/.git"
+printf '%s\n' 'Must not create a ticket' 'Unused details' > "$case_home/input"
+run_expect nonzero open needs-git
+if [ -e "$case_dir/.git" ]; then
+	printf '%s\n' '  Rejected open created Git state.' >&2
+	ok=0
+fi
+check_tree
+finish_case
 
 reject_usage()
 {
@@ -840,14 +920,27 @@ for editor_flag in -e --editor; do
 done
 
 for editor_flag in -e --editor; do
-	new_editor_case "$editor_flag accepts an editor executable on PATH"
+	new_editor_case "$editor_flag stages the edited ticket and issue list"
+	stage_open_fixture
 	editor_value=fixture-editor
-	expect_edit 20261114132800 cli-slug 'Edited title'
+	write_edit 12345678901234 edited-slug open 'Edited title'
+	expect_edit 12345678901234 edited-slug 'Edited title'
 	run_editor 0 open "$editor_flag" cli-slug
 	check_editor_called
+	check_open_git_index issues/open/12345678901234_edited-slug.md
 	check_tree
 	finish_case
 done
+
+new_editor_case 'Editor open requires Git and leaves a non-Git root unchanged'
+rm -rf "$case_dir/.git"
+run_editor nonzero open --editor cli-slug
+if [ -e "$case_dir/.git" ]; then
+	printf '%s\n' '  Rejected editor open created Git state.' >&2
+	ok=0
+fi
+check_tree
+finish_case
 
 new_editor_case 'An unchanged editor template creates a valid ticket'
 editor_action=noop
@@ -1039,6 +1132,32 @@ check_fault()
 	fi
 }
 
+check_boundary()
+{
+	if [ ! -f "$case_home/$1.reached" ]; then
+		printf '  Transaction boundary was not reached: %s.\n' "$1" >&2
+		ok=0
+	fi
+}
+
+check_prior_git_index()
+{
+	if [ -f "$case_home/before-index-bytes" ]; then
+		if ! cmp "$case_home/before-index-bytes" \
+			"$case_dir/.git/index" >&2; then
+			printf '%s\n' '  Rollback did not restore the exact prior Git index.' >&2
+			ok=0
+		fi
+	elif [ -e "$case_dir/.git/index" ]; then
+		printf '%s\n' '  Rollback created a previously absent Git index.' >&2
+		ok=0
+	fi
+	if [ -e "$case_dir/.git/index.lock" ]; then
+		printf '%s\n' '  Transaction left a Git index lock behind.' >&2
+		ok=0
+	fi
+}
+
 new_case 'TERM after ticket linking rolls back before index commit'
 publication_stub ln <<'EOF'
 ln "$@" || exit 91
@@ -1051,17 +1170,25 @@ check_fault
 check_tree
 finish_case
 
-new_case 'TERM after successful index rename reports committed success'
+new_case 'TERM after issue-list rename rolls back before Git index publication'
+stage_open_fixture
 publication_stub mv <<'EOF'
+for destination do :; done
+case $destination in
+ISSUES.md|*/ISSUES.md) ;;
+*) exec mv "$@" ;;
+esac
+[ ! -f "${0%/*}/../list-signal.reached" ] || exec mv "$@"
 mv "$@" || exit 91
+: > "${0%/*}/../list-signal.reached"
 IFS= read -r parent < "${0%/*}/../pid"
 kill -s TERM "$parent"
 EOF
-printf '%s\n' 'Committed ticket' > "$case_home/input"
-: > "$case_home/body"
-expect_ticket 20261114132800 after-commit 'Committed ticket'
-run_expect 0 open after-commit
+printf '%s\n' 'Cancelled before Git publication' > "$case_home/input"
+run_expect 1 open before-git-commit
 check_fault
+check_boundary list-signal
+check_prior_git_index
 check_tree
 finish_case
 
@@ -1076,12 +1203,19 @@ for directories in none parent open closed both; do
 	esac
 	snapshot
 	publication_stub mv <<'EOF'
+for destination do :; done
+case $destination in
+ISSUES.md|*/ISSUES.md) ;;
+*) exec mv "$@" ;;
+esac
+: > "${0%/*}/../list-failure.reached"
 printf '%s\n' 'Injected index rename failure.' >&2
 exit 1
 EOF
 	printf '%s\n' 'Failed publication' > "$case_home/input"
 	run_expect 1 open directory-cleanup
 	check_fault
+	check_boundary list-failure
 	check_tree
 	finish_case
 done
@@ -1153,6 +1287,7 @@ expect_close_git_rename()
 	{
 		while IFS= read -r entry; do
 			case $entry in
+			*"${tab}ISSUES.md") ;;
 			*"${tab}issues/open/$ticket_name")
 				printf '%s	%s\n' "${entry%%"$tab"*}" \
 					"issues/closed/$ticket_name"
@@ -1160,10 +1295,13 @@ expect_close_git_rename()
 			*) printf '%s\n' "$entry" ;;
 			esac
 		done < "$case_home/before-git-index"
+		blob=$(git -C "$case_dir" hash-object --no-filters -- \
+			"$case_home/expected/ISSUES.md") || exit 1
+		printf '100644 %s 0	ISSUES.md\n' "$blob"
 	} | sort > "$case_home/expected-git-index"
 }
 
-new_editor_case 'Git close stages only the rename and preserves other changes'
+new_editor_case 'Git close stages the rename and list, preserving other changes'
 ticket_name=20261114162351_close-slice.md
 printf '%s\n' '' '# Close this ticket' '' \
 	'Literal \details with trailing spaces.  ' '' 'status: open' \
@@ -1191,6 +1329,11 @@ for tree in root expected; do
 		> "$case_home/$tree/issues/open/20261115120000_other.md"
 done
 stage_close_fixture
+# Include a dirty prior list edit in the newly staged issue list.
+for tree in root expected; do
+	printf '%s\n' 'Prior unstaged issue-list note.' \
+		>> "$case_home/$tree/ISSUES.md"
+done
 # The worktree body differs from the staged source blob before closing.
 printf '\nUnstaged ticket detail.  ' >> "$case_dir/issues/open/$ticket_name"
 printf '\nUnstaged ticket detail.  ' \
@@ -1217,12 +1360,12 @@ if ! git -C "$case_dir" show ":issues/closed/$ticket_name" \
 	printf '%s\n' '  Closed index blob is not the original staged ticket.' >&2
 	ok=0
 fi
-printf '%s\n' ISSUES.md "issues/closed/$ticket_name" notes.txt \
+printf '%s\n' "issues/closed/$ticket_name" notes.txt \
 	> "$case_home/expected-unstaged-paths"
 git -C "$case_dir" diff --name-only > "$case_home/unstaged-paths"
 if ! cmp "$case_home/expected-unstaged-paths" \
 	"$case_home/unstaged-paths" >&2; then
-	printf '%s\n' '  Metadata, issue list and notes must remain unstaged.' >&2
+	printf '%s\n' '  Only ticket metadata, dirty details and notes stay unstaged.' >&2
 	ok=0
 fi
 if [ -s "$case_home/date.log" ]; then
@@ -1279,6 +1422,7 @@ new_close_case()
 		printf '\nUnstaged issue-list note.  ' >> "$index"
 	done
 	snapshot
+	cp "$case_dir/.git/index" "$case_home/before-index-bytes"
 }
 
 expect_close()
@@ -1348,12 +1492,12 @@ if ! git -C "$case_dir" show ":issues/closed/$ticket_name" \
 	printf '%s\n' '  Close replaced the separately staged ticket blob.' >&2
 	ok=0
 fi
-printf '%s\n' ISSUES.md "issues/closed/$ticket_name" notes.txt \
+printf '%s\n' "issues/closed/$ticket_name" notes.txt \
 	> "$case_home/expected-unstaged-paths"
 git -C "$case_dir" diff --name-only > "$case_home/unstaged-paths"
 if ! cmp "$case_home/expected-unstaged-paths" \
 	"$case_home/unstaged-paths" >&2; then
-	printf '%s\n' '  Expected all three unstaged layers to survive.' >&2
+	printf '%s\n' '  Only dirty ticket contents and notes may remain unstaged.' >&2
 	ok=0
 fi
 git -C "$case_dir" rev-parse HEAD > "$case_home/after-head"
@@ -1383,20 +1527,28 @@ fi
 check_tree
 finish_case
 
-new_close_case 'Replacing only vcs_move permits a non-Git move backend'
-cat > "$case_home/vcs-move.function" <<'EOF'
+new_close_case 'Replacing the VCS transaction functions permits another backend'
+for function in require begin stage publish rollback release; do
+	printf 'vcs_%s()\n{\n\treturn 0\n}\n' "$function" \
+		> "$case_home/vcs_$function.function"
+done
+cat > "$case_home/vcs_move.function" <<'EOF'
 vcs_move()
 {
 	printf '%s\n' "$@" >> "${0%/*}/replacement.log"
 	mv "$1" "$2"
 }
 EOF
-# Replace the complete wrapper in a disposable script copy.  Reject a
-# missing or duplicated boundary instead of accidentally testing the
+# Replace the complete backend in a disposable script copy.  Reject a
+# missing or duplicated function instead of accidentally testing the
 # original backend; leave the production source untouched.
-awk -v replacement="$case_home/vcs-move.function" '
-$0 == "vcs_move()" {
+awk -v directory="$case_home" '
+/^vcs_(require|begin|stage|publish|rollback|release|move)\(\)$/ {
+	function_name = $0
+	sub(/\(\)$/, "", function_name)
+	if (seen[function_name]++) exit 1
 	count++
+	replacement = directory "/" function_name ".function"
 	while ((getline line < replacement) > 0) print line
 	close(replacement)
 	skipping = 1
@@ -1404,9 +1556,9 @@ $0 == "vcs_move()" {
 }
 skipping && $0 == "}" { skipping = 0; next }
 !skipping { print }
-END { if (count != 1 || skipping) exit 1 }
+END { if (count != 7 || skipping) exit 1 }
 ' "$program" > "$case_home/replaced-issue.sh" ||
-	fail 'Cannot replace the disposable vcs_move wrapper.'
+	fail 'Cannot replace the disposable VCS backend.'
 publication_stub git <<'EOF'
 : > "${0%/*}/../git-forbidden.called"
 printf '%s\n' 'Git must stay inside the replaceable backend.' >&2
@@ -1533,6 +1685,7 @@ EOF
 		printf '%s\n' '  Index failure did not follow a real forward git mv.' >&2
 		ok=0
 	fi
+	check_prior_git_index
 	check_close_idle
 	check_tree
 	finish_case
@@ -1578,6 +1731,7 @@ if [ ! -f "$case_home/git-move-failure.reached" ]; then
 	printf '%s\n' '  Forward Git move failure was not injected.' >&2
 	ok=0
 fi
+check_prior_git_index
 check_close_idle
 check_tree
 finish_case
@@ -1603,33 +1757,175 @@ if [ ! -f "$case_home/git-move-signal.reached" ]; then
 	printf '%s\n' '  Git move signal boundary was not reached.' >&2
 	ok=0
 fi
+check_prior_git_index
 check_close_idle
 check_tree
 finish_case
 
 new_close_case \
-	'TERM after close index commit reports success with no open ticket'
+	'TERM after close list rename rolls back before Git index publication'
 publication_stub mv <<'EOF'
 for destination do :; done
-mv "$@" || exit 91
 case $destination in
-ISSUES.md|*/ISSUES.md)
-	: > "${0%/*}/../index-commit.reached"
-	IFS= read -r parent < "${0%/*}/../pid"
-	kill -s TERM "$parent"
-	;;
+ISSUES.md|*/ISSUES.md) ;;
+*) exec mv "$@" ;;
 esac
+[ ! -f "${0%/*}/../list-signal.reached" ] || exec mv "$@"
+mv "$@" || exit 91
+: > "${0%/*}/../list-signal.reached"
+IFS= read -r parent < "${0%/*}/../pid"
+kill -s TERM "$parent"
 EOF
-expect_close
-run_editor 0 close 20261114162351
+run_editor 1 close 20261114162351
 check_fault
-if [ ! -f "$case_home/index-commit.reached" ]; then
-	printf '%s\n' '  Close index-commit signal boundary was not reached.' >&2
-	ok=0
-fi
+check_boundary list-signal
+check_prior_git_index
 check_close_idle
 check_tree
 finish_case
+
+# Fail only after the real add has changed its active index.  A failed
+# command is not evidence that staging had no effects.  Open stages one
+# of its two operands; close stages the updated list before returning 1.
+partial_add_stub()
+{
+	publication_stub git <<'EOF'
+[ "${1-}" = add ] || exec git "$@"
+shift
+[ "${1-}" != -- ] || shift
+[ "$#" -ge 1 ] || exit 92
+git ls-files --stage > "${0%/*}/../partial-before"
+git add -- "$1" || exit 91
+git ls-files --stage > "${0%/*}/../partial-after"
+if cmp -s "${0%/*}/../partial-before" "${0%/*}/../partial-after"; then
+	printf '%s\n' 'Injected add did not change the active Git index.' >&2
+	exit 93
+fi
+: > "${0%/*}/../partial-add.reached"
+printf '%s\n' 'Injected failure after partial Git staging.' >&2
+exit 1
+EOF
+}
+
+# Match only the final Git index, not ISSUES.md or the closed-ticket
+# content swap.  Inject once so a genuine rollback can publish its backup.
+git_publication_stub()
+{
+	printf '%s\n' "$1" > "$case_home/publication-action"
+	publication_stub mv <<'EOF'
+for destination do :; done
+case $destination in
+.git/index|*/.git/index) ;;
+*) exec mv "$@" ;;
+esac
+[ ! -f "${0%/*}/../git-publication.reached" ] || exec mv "$@"
+IFS= read -r action < "${0%/*}/../publication-action"
+case $action in
+before)
+	: > "${0%/*}/../git-publication.reached"
+	printf '%s\n' 'Injected failure before final Git index rename.' >&2
+	exit 1
+	;;
+after)
+	mv "$@" || exit 91
+	: > "${0%/*}/../git-publication.reached"
+	printf '%s\n' 'Injected failure after final Git index rename.' >&2
+	exit 1
+	;;
+signal)
+	mv "$@" || exit 91
+	: > "${0%/*}/../git-publication.reached"
+	IFS= read -r parent < "${0%/*}/../pid"
+	kill -s TERM "$parent"
+	;;
+*) exit 92 ;;
+esac
+EOF
+}
+
+for operation in open close; do
+	for fault in partial-add index-before index-after stage-signal index-signal; do
+		case $operation in
+		open)
+			new_case "Open transaction preserves dirty layers: $fault"
+			stage_open_fixture
+			printf '%s\n' 'Transactional ticket' > "$case_home/input"
+			: > "$case_home/body"
+			;;
+		close)
+			new_close_case "Close transaction preserves dirty layers: $fault"
+			;;
+		esac
+		case $fault in
+		partial-add) partial_add_stub ;;
+		index-before) git_publication_stub before ;;
+		index-after) git_publication_stub after ;;
+		index-signal) git_publication_stub signal ;;
+		stage-signal)
+			publication_stub git <<'EOF'
+[ "${1-}" = add ] || exec git "$@"
+git "$@" || exit 91
+: > "${0%/*}/../stage-signal.reached"
+IFS= read -r parent < "${0%/*}/../pid"
+kill -s TERM "$parent"
+EOF
+			;;
+		esac
+		expected_result=1
+		if [ "$fault" = index-signal ]; then
+			expected_result=0
+			case $operation in
+			open) expect_ticket 20261114132800 transaction 'Transactional ticket' ;;
+			close) expect_close ;;
+			esac
+		fi
+		case $operation in
+		open) run_expect "$expected_result" open transaction ;;
+		close) run_editor "$expected_result" close 20261114162351 ;;
+		esac
+		check_fault
+		case $fault in
+		partial-add|stage-signal) check_boundary "$fault" ;;
+		*) check_boundary git-publication ;;
+		esac
+		if [ "$expected_result" -eq 0 ]; then
+			case $operation in
+			open) check_open_git_index issues/open/20261114132800_transaction.md ;;
+			close) check_close_idle ;;
+			esac
+		else
+			check_prior_git_index
+			case $operation in
+			close) check_close_idle ;;
+			esac
+		fi
+		check_tree
+		finish_case
+	done
+done
+
+# No pre-existing list, ticket directories or Git index may be fabricated
+# by rollback.  This complements the dirty, fully populated fixtures.
+for fault in partial-add index-before index-after; do
+	new_case "Failed open restores an empty root and absent Git index: $fault"
+	rm -rf "$case_dir/issues" "$case_dir/ISSUES.md"
+	snapshot
+	case $fault in
+	partial-add) partial_add_stub ;;
+	index-before) git_publication_stub before ;;
+	index-after) git_publication_stub after ;;
+	esac
+	printf '%s\n' 'Do not leave new state' > "$case_home/input"
+	run_expect 1 open empty-transaction
+	check_fault
+	case $fault in
+	partial-add) check_boundary partial-add ;;
+	*) check_boundary git-publication ;;
+	esac
+	check_prior_git_index
+	check_tree
+	finish_case
+done
 
 printf '1..%s\n' "$count"
 printf '# %s cases; %s failed.\n' "$count" "$failed"

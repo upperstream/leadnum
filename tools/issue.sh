@@ -25,8 +25,10 @@ usage()
 		'Close changes its status, moves it to issues/closed and' \
 		'removes its bullet from ISSUES.md, preserving its filename.' \
 		'Close requires Git and a ticket tracked in its index.' \
-		'Only the rename is staged; closed metadata and ISSUES.md' \
-		'changes remain unstaged.  Open does not require Git.' \
+		'Close stages the rename and updated ISSUES.md; closed' \
+		'metadata and dirty ticket details remain unstaged.' \
+		'Open requires Git and stages' \
+		'only the new ticket and updated ISSUES.md.' \
 		'Missing or nonproject tickets exit with status 2.' \
 		'If the issue list cannot be updated, close exits with' \
 		'status 1 and leaves the original ticket open.'
@@ -193,33 +195,145 @@ read_close()
 	done
 }
 
+# Keep the Git backend behind replaceable functions.  Stage privately so
+# even an add that writes part of its index before failing is harmless.
+vcs_require()
+{
+	[ "$(git rev-parse --is-inside-work-tree 2>/dev/null)" = true ]
+}
+
+vcs_begin()
+{
+	vcs_index=$(git rev-parse --git-path index) || return 1
+	case $vcs_index in
+	/*) ;;
+	*) vcs_index=$(pwd -P)/$vcs_index ;;
+	esac
+	[ ! -L "$vcs_index" ] || return 1
+	vcs_lock=$vcs_index.lock
+	(set -C; : > "$vcs_lock") || return 1
+	vcs_locked=1
+	if [ -e "$vcs_index" ]; then
+		[ -f "$vcs_index" ] || return 1
+		cp -p "$vcs_index" "$work/vcs-original" || return 1
+		cp -p "$work/vcs-original" "$work/vcs-index" || return 1
+		vcs_had_index=1
+	fi
+}
+
+vcs_stage()
+{
+	(
+		GIT_INDEX_FILE=$work/vcs-index
+		export GIT_INDEX_FILE
+		git add -- "$@"
+	)
+}
+
+vcs_publish()
+{
+	cat "$work/vcs-index" > "$vcs_lock" || return 1
+	[ "$cancelled" -eq 0 ] || return 1
+	# A failing rename may nevertheless have replaced the real index.
+	vcs_installing=1
+	mv -f "$vcs_lock" "$vcs_index" || return 1
+	vcs_locked=0
+}
+
+# Invoked indirectly by cleanup's exit trap.
+# shellcheck disable=SC2329
+vcs_rollback()
+{
+	[ "$vcs_installing" -eq 1 ] || return 0
+	if [ ! -e "$vcs_lock" ]; then
+		vcs_locked=0
+		(set -C; : > "$vcs_lock") || return 1
+		vcs_locked=1
+	fi
+	if [ "$vcs_had_index" -eq 1 ]; then
+		cat "$work/vcs-original" > "$vcs_lock" || return 1
+		mv -f "$vcs_lock" "$vcs_index" || return 1
+		vcs_locked=0
+	else
+		rm -f "$vcs_index" || return 1
+	fi
+	vcs_installing=0
+}
+
+# Invoked indirectly by cleanup's exit trap.
+# shellcheck disable=SC2329
+vcs_release()
+{
+	[ "$vcs_locked" -eq 0 ] || rm -f "$vcs_lock"
+}
+
 # Replace this wrapper to use another version control system.
 vcs_move()
 {
-	# Git can replace an indexed destination absent from the worktree.
-	vcs_destination=$(git --literal-pathspecs ls-files -- "$2") || return 1
-	[ -z "$vcs_destination" ] || return 1
-	git mv -- "$1" "$2"
+	(
+		GIT_INDEX_FILE=$work/vcs-index
+		export GIT_INDEX_FILE
+		# Git can replace an indexed destination absent from the worktree.
+		vcs_destination=$(git --literal-pathspecs ls-files -- "$2") ||
+			return 1
+		[ -z "$vcs_destination" ] || return 1
+		git mv -- "$1" "$2"
+	)
+}
+
+# Invoked indirectly by cleanup's exit trap.
+# shellcheck disable=SC2329
+rollback_open()
+{
+	rollback_failed=0
+	vcs_rollback || rollback_failed=1
+	if [ "$list_installing" -eq 1 ]; then
+		if [ "$had_list" -eq 1 ]; then
+			cmp -s "$index_stage/original" ISSUES.md ||
+				mv -f "$index_stage/original" ISSUES.md ||
+				rollback_failed=1
+		else
+			rm -f ISSUES.md || rollback_failed=1
+		fi
+	fi
+	if [ "$published" -eq 1 ]; then
+		rm -f "$file" || rollback_failed=1
+	fi
+	[ "$rollback_failed" -eq 0 ]
 }
 
 # Invoked indirectly by cleanup's exit trap.
 # shellcheck disable=SC2329
 rollback_close()
 {
-	# Do not overwrite or redirect into a newly obstructed source path.
-	[ ! -e "$source" ] && [ ! -L "$source" ] &&
-		[ -f "$file" ] && [ ! -L "$file" ] || return 1
-	vcs_move "$file" "$source" || return 1
-	vcs_moved=0
-	[ -f "$source" ] && [ ! -L "$source" ] || return 1
-	# Before the closed-content swap, these are already the same bytes.
-	# Otherwise restore by rename, retaining the original file's mode too.
-	cmp -s "$source_stage/$ticket_name" "$source" ||
-		mv -f "$source_stage/$ticket_name" "$source" || return 1
+	rollback_failed=0
+	if [ "$vcs_moved" -eq 1 ]; then
+		# Reverse in the private index before restoring worktree bytes.
+		# Do not overwrite or redirect into an obstructed source path.
+		if [ ! -e "$source" ] && [ ! -L "$source" ] &&
+			[ -f "$file" ] && [ ! -L "$file" ] &&
+			vcs_move "$file" "$source" &&
+			[ -f "$source" ] && [ ! -L "$source" ]; then
+			vcs_moved=0
+			cmp -s "$source_stage/$ticket_name" "$source" ||
+				mv -f "$source_stage/$ticket_name" "$source" ||
+				rollback_failed=1
+		else
+			rollback_failed=1
+		fi
+	fi
+	# Try every independent restoration even if reversing the move failed.
+	if [ "$list_installing" -eq 1 ]; then
+		cmp -s "$index_stage/original" ISSUES.md ||
+			mv -f "$index_stage/original" ISSUES.md || rollback_failed=1
+	fi
+	vcs_rollback || rollback_failed=1
+	[ "$rollback_failed" -eq 0 ]
 }
 
 close_ticket()
 {
+	vcs_require || error 1 'Closing a ticket requires a Git worktree.'
 	[ -f ISSUES.md ] && [ ! -L ISSUES.md ] ||
 		error 1 'The issue list must be a regular file.'
 	[ ! -e "$file" ] && [ ! -L "$file" ] ||
@@ -228,6 +342,8 @@ close_ticket()
 		error 1 'The closed directory must not be a symbolic link.'
 	mkdir ".leadnum-index.$$" || error 1 'Cannot stage the issue list.'
 	index_stage=.leadnum-index.$$
+	cp -p ISSUES.md "$index_stage/original" ||
+		error 1 'Cannot preserve the issue list.'
 	# Keep every non-matching line, including its original LF or EOF.
 	{
 		while :; do
@@ -248,11 +364,12 @@ close_ticket()
 	} < ISSUES.md > "$index_stage/index" ||
 		error 1 'Cannot prepare the issue list.'
 
-	# Keep an original hard link until the issue list commits.  Prepare the
+	# Keep an original hard link until the Git index commits.  Prepare the
 	# closed bytes privately before moving the unchanged source with Git.
 	# Defer signals across each publication and its ownership bookkeeping.
 	cancelled=0
 	trap 'cancelled=1' HUP INT TERM
+	vcs_begin || error 1 'Cannot prepare version control staging.'
 	if [ ! -d issues/closed ]; then
 		mkdir issues/closed ||
 			error 1 'Cannot create the closed directory.'
@@ -289,8 +406,14 @@ close_ticket()
 	mv -f "$ticket_stage/$ticket_name" "$file" ||
 		error 1 'Cannot publish the closed ticket.'
 	[ "$cancelled" -eq 0 ] || error 1 'Ticket closure cancelled.'
+	list_installing=1
 	mv -f "$index_stage/index" ISSUES.md ||
 		error 1 'Cannot publish the issue list.'
+	[ "$cancelled" -eq 0 ] || error 1 'Ticket closure cancelled.'
+	vcs_stage ISSUES.md || error 1 'Cannot stage the issue list.'
+	[ "$cancelled" -eq 0 ] || error 1 'Ticket closure cancelled.'
+	vcs_publish || error 1 'Cannot publish version control staging.'
+	# Only successful final index publication commits, even with a signal.
 	committed=1
 	exit 0
 }
@@ -365,6 +488,7 @@ else
 	subject=$1
 	check_subject "$subject" 2
 	[ "$editor_mode" -eq 0 ] || find_editor
+	vcs_require || error 1 'Opening a ticket requires a Git worktree.'
 fi
 
 # Keep temporary input private, without requiring caller configuration.
@@ -381,6 +505,11 @@ index_stage=
 ticket_stage=
 source_stage=
 vcs_moved=0
+vcs_locked=0
+vcs_had_index=0
+vcs_installing=0
+had_list=0
+list_installing=0
 published=0
 committed=0
 created_issues=0
@@ -390,18 +519,29 @@ created_closed=0
 # shellcheck disable=SC2329
 cleanup()
 {
-	if [ "$vcs_moved" -eq 1 ] && [ "$committed" -eq 0 ]; then
+	if [ "$operation" = close ] && [ "$committed" -eq 0 ]; then
 		if ! rollback_close; then
-			printf '%s %s\n' \
-				'issue.sh: ERROR: Cannot restore the open ticket; backup:' \
-				"$source_stage/$ticket_name" >&2
+			printf '%s %s %s %s\n' \
+				'issue.sh: ERROR: Cannot restore the open ticket; recovery:' \
+				"$source_stage/$ticket_name" "$index_stage" "$work" >&2
 			# Do not delete the backup or other transaction artifacts.
 			return
 		fi
 	fi
-	if [ "$published" -eq 1 ] && [ "$committed" -eq 0 ]; then
-		rm -f "$file"
+	if [ "$operation" = open ] && [ "$committed" -eq 0 ]; then
+		if ! rollback_open; then
+			printf '%s %s %s\n' \
+				'issue.sh: ERROR: Cannot restore ticket creation; recovery:' \
+				"$index_stage" "$work" >&2
+			# Keep original bytes and index for manual recovery.
+			return
+		fi
 	fi
+	vcs_release || {
+		printf 'issue.sh: ERROR: Cannot remove Git index lock: %s\n' \
+			"$vcs_lock" >&2
+		return
+	}
 	[ -z "$ticket_stage" ] || rm -rf "$ticket_stage"
 	[ -z "$source_stage" ] || rm -rf "$source_stage"
 	[ -z "$index_stage" ] || rm -rf "$index_stage"
@@ -471,6 +611,9 @@ fi
 mkdir ".leadnum-index.$$" || error 1 'Cannot stage the issue list.'
 index_stage=.leadnum-index.$$
 if [ -f ISSUES.md ]; then
+	cp -p ISSUES.md "$index_stage/original" ||
+		error 1 'Cannot preserve the issue list.'
+	had_list=1
 	cat ISSUES.md > "$index_stage/index" ||
 		error 1 'Cannot read the issue list.'
 	# read distinguishes a final LF without rewriting existing bytes.
@@ -490,6 +633,7 @@ printf '* [%s](%s) - %s\n' "$id" "$file" "$title" >> "$index_stage/index" ||
 # Defer cancellation across directory creation and ownership bookkeeping.
 cancelled=0
 trap 'cancelled=1' HUP INT TERM
+vcs_begin || error 1 'Cannot prepare version control staging.'
 if [ ! -d issues ]; then
 	mkdir issues || error 1 'Cannot create the ticket directory.'
 	created_issues=1
@@ -523,8 +667,13 @@ if [ ! -f "$file" ] || [ -L "$file" ]; then
 fi
 published=1
 [ "$cancelled" -eq 0 ] || error 1 'Ticket creation cancelled.'
+list_installing=1
 mv -f "$index_stage/index" ISSUES.md ||
 	error 1 'Cannot publish the issue list.'
-# A successful index rename commits both files, even with a pending signal.
+[ "$cancelled" -eq 0 ] || error 1 'Ticket creation cancelled.'
+vcs_stage "$file" ISSUES.md || error 1 'Cannot stage the ticket and issue list.'
+[ "$cancelled" -eq 0 ] || error 1 'Ticket creation cancelled.'
+vcs_publish || error 1 'Cannot publish version control staging.'
+# Success requires both worktree files and the complete staged index.
 committed=1
 exit 0

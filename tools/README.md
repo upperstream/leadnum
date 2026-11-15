@@ -3,9 +3,9 @@
 ## Issue tickets
 
 Run the ticket tool from the directory containing `ISSUES.md` and the
-`issues` directory.  It requires a POSIX shell and standard utilities.
-Ticket creation makes these paths if they are absent and does not run
-Git commands.  Closing requires Git and a ticket tracked in its index.
+`issues` directory.  It requires a POSIX shell, standard utilities and
+Git.  Ticket creation makes these paths if they are absent within a Git
+worktree.  Closing additionally requires a ticket tracked in its index.
 
 Create an open ticket by supplying a short subject for the filename:
 
@@ -37,7 +37,9 @@ New IDs use the UTC timestamp format `YYYYMMDDhhmmss`.  If an ID already
 exists among open or closed ticket filenames, it is incremented
 numerically until unique.  The ticket is saved as
 `issues/open/ID_SHORT_SUBJECT.md`, and its link and full title are
-appended to `ISSUES.md`.  Existing entries are left unchanged.
+appended to `ISSUES.md`.  Existing entries are left unchanged.  The new
+ticket and updated list are staged, including any existing worktree
+edits to the list.  Unrelated staged changes are preserved.
 
 Close an open ticket by its full 14-digit ID or pathname:
 
@@ -52,12 +54,16 @@ Other ticket contents and index entries are preserved.  An existing
 destination is not overwritten.  If the issue list cannot be updated,
 the command returns `1` and leaves the original ticket open.
 
-Closing uses `git mv` through the script's `vcs_move` wrapper.  Replace
-that wrapper when adapting the tool to another version control system.
-Only the rename is staged; the metadata and `ISSUES.md` edits remain
-unstaged.  Existing staged content follows the ticket to its new path,
-and unrelated staged changes are preserved.  A failed closure rolls
-back both the move and its staging changes.
+Closing uses `git mv` through the script's `vcs_move` wrapper.
+The rename and updated `ISSUES.md` are staged, including any existing
+worktree edits to the list.  Previously staged ticket content follows
+the ticket to its new path; closed metadata and other worktree-only
+ticket edits remain unstaged.  Unrelated staged changes are preserved.
+
+If updating or staging fails, either command rolls back its file changes
+and restores the previous staging state.  Version-control operations
+are isolated for future backend adaptation; configuration and other
+backends are not currently supported.
 
 Run one instance at a time; concurrent changes to the ticket root are
 not coordinated.  Neither command commits or pushes changes.
