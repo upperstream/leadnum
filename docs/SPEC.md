@@ -1117,6 +1117,14 @@ Base the help text on the `SYNOPSIS` section of the
 invocation forms in sync with that section.  Print the same help
 text for all three aliases and when invoked without arguments.
 
+Print this exact text to standard output, with one line feed after
+each line, including the last, and no additional text:
+
+    Usage:
+    leadnum [-k] [-v] [--] file ...
+    leadnum [-k] [-v] -f list
+    leadnum [-h] [-H] [-L] [-V]
+
 Precedence is help, then version, then licence, then normal file
 processing.  Help ignores all other command-line parameters.
 Version takes precedence over licence and normal processing; licence
@@ -1217,8 +1225,7 @@ the project owner before implementing the affected behaviour.
   `cygwin1.dll` and Windows system DLLs, and that native Windows and
   MSYS2-hosted native builds have no dynamic dependencies other than
   Windows system DLLs, including the built-in UCRT.
-* Define the exact wording and layout of the synopsis-based help text,
-  version numbering, and the required version-output contents.
+* Define version numbering and the required version-output contents.
 
 ### Testing
 

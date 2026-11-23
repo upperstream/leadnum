@@ -19,11 +19,17 @@ to check staging, file contents and rollback.  One fixture creates a
 baseline commit to verify a staged rename against existing history.
 See the [tool instructions](../../tools/README.md) for its interface.
 
-## Licensing tests
+## Executable tests
 
-Build the executable and run the licensing tests from the repository
-root with `make test-integration` (or `make it`).  The `make test`
-target currently runs the same suite; unit tests remain planned.
+Build the executable and run the licensing and help tests from the
+repository root with `make test-integration` (or `make it`).  The
+`make test` target currently runs the same suites; unit tests remain
+planned.
+Both suites run even if the first fails.  Either failure makes the
+target return non-zero.
+
+### Licensing tests
+
 To test an executable directly:
 
     sh tests/integration/license.sh /absolute/path/to/leadnum
@@ -52,9 +58,39 @@ expectations follow the
 [diagnostic catalogue](../../docs/diagnostics.md).
 The script reports each case and returns non-zero if any case fails.
 
-Build the current licensing-only executable with `make build`.
-It prints the licence regardless of its arguments, so the cases for
-option-prefix boundaries, consumed option values, and invalid options
-are expected to fail until the full CLI is implemented.  The make
-targets propagate this failure rather than ignoring it.  No replacement
-command-line implementation is supplied by these tests.
+Build the current partial executable with `make build`.  Only recognised
+help or licensing requests produce output.  Other invocations do
+nothing and return status `0`, so full-contract filename warnings and
+invalid-option diagnostics are expected to fail until implemented.
+No replacement command-line implementation is supplied by these tests.
+
+Run the current licensing-selection checks separately:
+
+    sh tests/integration/license.sh ./leadnum --licensing-only
+
+This selection checks exact licensing output, silent fallback when no
+informational request is selected, parsing boundaries, consumed values,
+and unchanged help behaviour.  It omits the default suite's filename
+warnings and invalid-option diagnostics without changing their
+full-contract expectations.
+
+### Help tests
+
+Run the complete help suite against the built executable:
+
+    sh tests/integration/help.sh ./leadnum
+
+The same optional executable-path rules and temporary-file requirements
+apply as for the licensing suite.  These tests check exact usage output
+with its `Usage:` header, all three aliases, repetition, short-option
+clusters, precedence, and unchanged disposable fixtures.  Boundary
+checks use licensing as a lower-priority informational request to
+distinguish help from positional filenames and consumed option values.
+
+For the currently implemented help-selection slice alone, run:
+
+    sh tests/integration/help.sh ./leadnum --help-only
+
+This selection omits three full-contract cases: two invalid-value
+diagnostics and a normal filename warning.  The default suite retains
+those cases and reports their failures until those features exist.

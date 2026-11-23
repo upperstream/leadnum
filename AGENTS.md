@@ -5,6 +5,8 @@
 Read the relevant documents before proposing or making changes:
 
 * [README.md](README.md) introduces the project for users.
+* [leadnum(1)](man/man1/leadnum.1) defines the project's target
+  behaviour and requirements, not its current implementation status.
 * [SPEC.md](docs/SPEC.md) is the draft program specification, including
   unresolved decisions.
 * [syntax.md](docs/syntax.md) is authoritative for acceptable filenames
@@ -21,6 +23,10 @@ Ask the project owner when a change depends on such a decision.
 Keep `README.md` focused on end users: availability, installation,
 usage, system requirements, help, and licensing.  Describe planned
 features honestly until they are implemented and verified.
+
+Keep the manual page focused on the project's goal and requirements.
+Do not add current implementation or verification status to it.  Put
+availability information in the README and test results in reports.
 
 Keep implementation constraints, build policies, linking requirements,
 and unresolved design decisions in `docs/SPEC.md`.  Keep contributor and
@@ -142,10 +148,16 @@ conducted at the final stage.
 
 ## Verification and reporting
 
-The current executable implements licensing output only.  Use
-`make build` to build it.  Run the licensing integration tests with
-`make test`.  That suite tests intended CLI behaviour not implemented
-yet; record its baseline failures separately from new failures.  Unit
+The current executable implements help and licensing selection.
+Other invocations do nothing, print nothing, and return status `0`;
+normal file processing, version output, and general command-line
+validation remain planned.
+Use `make build` to build it and `make test` to run both integration
+suites.  Run the incremental acceptance checks separately with
+`sh tests/integration/help.sh ./leadnum --help-only` and
+`sh tests/integration/license.sh ./leadnum --licensing-only`.
+The full suites test intended CLI behaviour not implemented yet;
+record their baseline failures separately from new failures.  Unit
 tests and installation targets remain planned.
 
 Run the ticket tool tests with `sh tests/integration/issue.sh`.

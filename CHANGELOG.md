@@ -4,6 +4,10 @@
 
 ### Added
 
+* Add synopsis-based usage output with a `Usage:` header for `-h`,
+  `-H`, `--help`, and invocation without arguments.
+* Add focused help and licensing acceptance checks while retaining the
+  full CLI expectations, and run both integration suites with make.
 * Add `tools/issue.sh close` to close tickets by ID or pathname, move
   them to `issues/closed/`, and remove their open-list entries,
   retaining the original open ticket if the list update fails.
@@ -36,6 +40,11 @@
 
 ### Changed
 
+* Print licensing text only for recognised `-L`, `--license`, or
+  `--licence` options, with help taking precedence.  Other invocations
+  do nothing and return status `0` until file processing is implemented.
+* Keep the manual page focused on target behaviour and requirements,
+  with implementation status in the README and test results in reports.
 * Specify the manual's `SYNOPSIS` as the basis for help output from
   `-h`, `-H`, `--help`, and invocation without arguments.
 * Require Git when opening tickets and stage the new ticket and updated

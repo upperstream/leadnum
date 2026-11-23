@@ -21,9 +21,6 @@ utility renames files by converting a leading numeric filename component
 into its canonical form.
 It does not modify file contents.
 .Pp
-This draft manual describes intended behaviour.
-There is no working executable or verified installation procedure yet.
-.Pp
 The canonical form consists of an unpadded numeric form written with
 ASCII digits, followed by one ASCII space and the unchanged remainder
 of the filename.
@@ -669,8 +666,6 @@ Allocation failure gives status 12 when no earlier error was recorded.
 The entry-list limit and list-file input failures occur before renaming.
 Allocation failure may occur later; earlier renames are not rolled back.
 .Sh EXAMPLES
-These examples illustrate intended usage, not verified execution.
-.Pp
 Rename two specified files:
 .Bd -literal -offset indent
 leadnum '③．third_section.txt' '03 notes.txt'
@@ -713,5 +708,4 @@ The program is provided under the 2-Clause BSD license.
 The authoritative licensing text is distributed in
 .Pa LICENSE.txt .
 .Sh CAVEATS
-The exact help text, version numbering, and the contents of version
-output remain pending.
+Version numbering and the contents of version output remain pending.

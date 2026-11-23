@@ -8,7 +8,7 @@ LDLIBS =
 
 help:
 	@echo "Available targets:"
-	@echo "  build          Build the licensing-only executable."
+	@echo "  build          Build the executable."
 	@echo "  test           Run all available tests."
 	@echo "  test-integration (it)  Build and run the integration tests."
 	@echo "  clean          Remove the executable."
@@ -20,7 +20,10 @@ build: leadnum
 test: test-integration
 
 test-integration: build
-	sh tests/integration/license.sh ./leadnum
+	status=0; \
+	sh tests/integration/license.sh ./leadnum || status=1; \
+	sh tests/integration/help.sh ./leadnum || status=1; \
+	exit $$status
 
 it: test-integration
 
