@@ -315,4 +315,4 @@ fatal-error requirements.
 
 This catalogue covers the input, processing, output, and skip
 conditions currently specified by the project.  Help text and
-version-output contents remain separate open decisions.
+version-output contents are defined in [SPEC.md](SPEC.md).

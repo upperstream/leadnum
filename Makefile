@@ -13,6 +13,7 @@ help:
 	@echo "  test-integration (it)  Build and run the integration tests."
 	@echo "  clean          Remove the executable."
 	@echo "  src/license.c  Generate C source for the licensing text."
+	@echo "  src/version.h  Generate the embedded version header."
 
 build: leadnum
 
@@ -23,11 +24,12 @@ test-integration: build
 	status=0; \
 	sh tests/integration/license.sh ./leadnum || status=1; \
 	sh tests/integration/help.sh ./leadnum || status=1; \
+	sh tests/integration/version.sh ./leadnum || status=1; \
 	exit $$status
 
 it: test-integration
 
-leadnum: src/leadnum.c src/license.c
+leadnum: src/leadnum.c src/license.c src/version.h VERSION tools/version.awk
 	compiler='$(CC)'; \
 	case "$$(uname -s)" in \
 	Linux) : "$${compiler:=musl-gcc}"; linkflags=-static ;; \
@@ -43,3 +45,11 @@ clean:
 src/license.c: LICENSE.txt tools/license.awk
 	mkdir -p src
 	awk -f tools/license.awk LICENSE.txt > src/license.c
+
+src/version.h: VERSION tools/version.awk
+	mkdir -p src
+	tmp=$@.$$$$.tmp; \
+	trap 'rm -f "$$tmp"' 0; \
+	trap 'exit 1' HUP INT TERM; \
+	LC_ALL=C awk -f tools/version.awk VERSION > "$$tmp" && \
+	    mv "$$tmp" $@

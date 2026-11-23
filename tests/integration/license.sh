@@ -41,6 +41,7 @@ trap 'exit 1' HUP INT TERM
 work=$(CDPATH='' cd -P "$work" && pwd) || exit 1
 
 cp "$root/LICENSE.txt" "$work/license"
+printf '%s\n' 'leadnum 0.0.1' > "$work/version"
 : > "$work/empty"
 printf '%s\n' 'Unchanged file contents.' > "$work/contents"
 count=0
@@ -167,6 +168,29 @@ licensing 'Repeated clustered licensing options print the text once' -LL
 licensing 'A consumed L is not needed for a later licensing request' \
 	-fL --license
 
+# Version selection must defeat licensing in either order, but only
+# when the version request belongs to the option prefix.
+for version in -V --version; do
+	check_case "$version alone prints version, not silent fallback" \
+		0 "$work/version" "$work/empty" "$version"
+	for option in -L --license --licence; do
+		check_case "$version overrides earlier $option" \
+			0 "$work/version" "$work/empty" "$option" "$version"
+		check_case "$version overrides later $option" \
+			0 "$work/version" "$work/empty" "$version" "$option"
+		licensing "$version after -- cannot override $option" \
+			"$option" -- "$version"
+		licensing "$version after a filename cannot override $option" \
+			"$option" notes.txt "$version"
+		licensing "$version consumed by -f cannot override $option" \
+			"$option" -f "$version"
+	done
+done
+for cluster in -LV -VL -vLV; do
+	check_case "$cluster selects version rather than licensing" \
+		0 "$work/version" "$work/empty" "$cluster"
+done
+
 # Keep the intended diagnostics enabled by default.  Only the explicit
 # incremental selection expects silent fallback instead of processing.
 if [ "$selection" = all ]; then
@@ -194,10 +218,10 @@ else
 		'leadnum [-k] [-v] -f list' \
 		'leadnum [-h] [-H] [-L] [-V]' > "$work/help"
 
-	# No processing, version output or general diagnostics in this slice.
+	# No processing or general diagnostics in this slice.
 	# These cases still require success, empty stderr and intact fixtures.
 	for argument in notes.txt '03 notes.txt' missing-file '' - -- \
-		-k -v -kv --keep-going --verbose -V --version \
+		-k -v -kv --keep-going --verbose \
 		-x '-?' --not-an-option --licen --licenc --License --LICENCE \
 		--licensing --license= --license=yes --licence= --licence=yes \
 		--license==L --licenseL --licenceL --help= --help=yes \

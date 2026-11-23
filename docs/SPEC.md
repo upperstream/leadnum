@@ -437,8 +437,18 @@ placeholder listing and describe it as a complete source distribution.
 ### Release metadata files
 
 Use a top-level plain-text `VERSION` file containing the release
-version on one line.  The version-numbering policy and actual version
-value remain separate decisions.
+version on one non-empty line.  The current version is `0.0.1`.
+Do not change it without an explicit request from the project owner.
+The policy for numbering future versions remains a separate decision.
+
+Generate `src/version.h` from `VERSION` with `tools/version.awk`,
+validating the input and escaping it as a C string.  Compile that
+string into the executable; do not read a version file at runtime.
+The Makefile must track both generator and input dependencies, and
+publish the header only after successful generation through a
+temporary file.  Include the generated header in source releases.
+Do not derive the version from Git or embed the build time, hostname,
+or local pathname.
 
 Use a top-level plain-text `RELEASE-EPOCH` file containing the release
 timestamp as an integer number of seconds since the Unix epoch.
@@ -1125,6 +1135,12 @@ each line, including the last, and no additional text:
     leadnum [-k] [-v] -f list
     leadnum [-h] [-H] [-L] [-V]
 
+For `-V` and `--version`, print `leadnum ` followed by the embedded
+version and one line feed to standard output, with no additional text.
+The current output is:
+
+    leadnum 0.0.1
+
 Precedence is help, then version, then licence, then normal file
 processing.  Help ignores all other command-line parameters.
 Version takes precedence over licence and normal processing; licence
@@ -1225,7 +1241,8 @@ the project owner before implementing the affected behaviour.
   `cygwin1.dll` and Windows system DLLs, and that native Windows and
   MSYS2-hosted native builds have no dynamic dependencies other than
   Windows system DLLs, including the built-in UCRT.
-* Define version numbering and the required version-output contents.
+* Define the policy for numbering future versions.  The current
+  version and version-output contents are settled above.
 
 ### Testing
 

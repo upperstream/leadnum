@@ -148,13 +148,17 @@ conducted at the final stage.
 
 ## Verification and reporting
 
-The current executable implements help and licensing selection.
-Other invocations do nothing, print nothing, and return status `0`;
-normal file processing, version output, and general command-line
-validation remain planned.
-Use `make build` to build it and `make test` to run both integration
+The current executable implements help, version, and licensing
+selection.  Other invocations do nothing, print nothing, and return
+status `0`; normal file processing and general command-line validation
+remain planned.
+The current version is `0.0.1`; do not increment it without an explicit
+request from the project owner.  Keep `VERSION` authoritative and
+regenerate `src/version.h` rather than editing the header manually.
+Use `make build` to build it and `make test` to run all integration
 suites.  Run the incremental acceptance checks separately with
-`sh tests/integration/help.sh ./leadnum --help-only` and
+`sh tests/integration/help.sh ./leadnum --help-only`,
+`sh tests/integration/version.sh ./leadnum --version-only`, and
 `sh tests/integration/license.sh ./leadnum --licensing-only`.
 The full suites test intended CLI behaviour not implemented yet;
 record their baseline failures separately from new failures.  Unit

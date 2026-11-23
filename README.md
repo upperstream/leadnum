@@ -20,10 +20,12 @@ A partial executable is available.  The `-h`, `-H`, and `--help`
 options print usage to standard output and exit with status `0` when
 the output succeeds.  Invocation without arguments prints the same
 usage.  Help follows the option-prefix and precedence rules below.
+The `-V` and `--version` options print `leadnum 0.0.1` and exit with
+status `0` when the output succeeds, unless help takes precedence.
 The `-L`, `--license`, and `--licence` options print the complete
-licence unless help takes precedence.  Other invocations do nothing,
-print nothing, and return status `0`; file processing, version output,
-and general command-line validation are not implemented.
+licence unless help or version output takes precedence.  Other
+invocations do nothing, print nothing, and return status `0`; file
+processing and general command-line validation are not implemented.
 The program does not rename files, and no installation procedure is
 available.  The usage forms describe the intended full CLI.
 

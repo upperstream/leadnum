@@ -8,6 +8,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "version.h"
+
 extern const char *license;
 
 static const char help[] =
@@ -20,6 +22,7 @@ static const char *
 information(int argc, char *argv[])
 {
 	int c, i, helprequested = argc == 1, licenserequested = 0;
+	int versionrequested = 0;
 	const char *arg;
 
 	opterr = 0;
@@ -30,6 +33,8 @@ information(int argc, char *argv[])
 		if (arg[1] == '-') {
 			if (!strcmp(arg, "--help"))
 				helprequested = 1;
+			else if (!strcmp(arg, "--version"))
+				versionrequested = 1;
 			else if (!strcmp(arg, "--license") ||
 			    !strcmp(arg, "--licence"))
 				licenserequested = 1;
@@ -44,11 +49,17 @@ information(int argc, char *argv[])
 				break;
 			if (c == 'h' || c == 'H')
 				helprequested = 1;
+			else if (c == 'V')
+				versionrequested = 1;
 			else if (c == 'L')
 				licenserequested = 1;
 		}
 	}
-	return helprequested ? help : licenserequested ? license : NULL;
+	if (helprequested)
+		return help;
+	if (versionrequested)
+		return "leadnum " LEADNUM_VERSION "\n";
+	return licenserequested ? license : NULL;
 }
 
 static int

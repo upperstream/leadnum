@@ -4,6 +4,11 @@
 
 ### Added
 
+* Add `-V` and `--version` output using a generated C header and the
+  authoritative `VERSION` file, fixed at `0.0.1` until requested
+  otherwise.
+* Add version integration checks for exact output, informational-option
+  precedence, and option-prefix boundaries.
 * Add synopsis-based usage output with a `Usage:` header for `-h`,
   `-H`, `--help`, and invocation without arguments.
 * Add focused help and licensing acceptance checks while retaining the

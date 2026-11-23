@@ -133,6 +133,16 @@ help_case '-hv prints the help text' -hv
 help_case '-H -h prints the help text' -H -h
 
 for option in -h -H --help; do
+	for version in -V --version; do
+		help_case "$option takes precedence over $version" \
+			"$option" "$version"
+		help_case "$version before $option is overridden by help" \
+			"$version" "$option"
+		help_case "$option overrides version and licensing together" \
+			-L "$version" "$option"
+		help_case "$option wins before version and licensing" \
+			"$option" "$version" --license
+	done
 	help_case "$option takes precedence over --license" \
 		"$option" --license
 	help_case "--license before $option is overridden by help" \
