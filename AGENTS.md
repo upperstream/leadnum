@@ -117,6 +117,12 @@ or modifying source code and tests.  Apply the project-specific
 language and portability precedence in
 [SPEC.md](docs/SPEC.md#coding-standard):
 use C17 and do not assume POSIX facilities on every target.
+Use lower-case `snake_case` for project-defined C identifiers and
+upper-case `SNAKE_CASE` for macros, as specified there.  Preserve
+externally specified names, including feature-test macros.
+Rename existing identifiers that do not follow these rules.
+Declare each initialised variable separately.  Variables without
+initialisers may share a declaration.
 Documentation remains subject to the document standards above.
 
 For non-trivial design changes, present options and their trade-offs,

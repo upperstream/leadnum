@@ -45,6 +45,12 @@
 
 ### Changed
 
+* Require `snake_case` for C identifiers and upper-case `SNAKE_CASE`
+  for macros, and rename existing non-conforming identifiers while
+  preserving externally specified names.
+* Require a separate declaration for each initialised variable and split
+  existing grouped declarations with initialisers.  Variables without
+  initialisers may still share a declaration.
 * Print licensing text only for recognised `-L`, `--license`, or
   `--licence` options, with help taking precedence.  Other invocations
   do nothing and return status `0` until file processing is implemented.

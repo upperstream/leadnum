@@ -187,6 +187,17 @@ precedence over the guide's C99 and POSIX recommendations: use C17
 and preserve support for the suggested platforms, including native
 Windows.  Do not assume POSIX facilities are available on every target.
 
+Use lower-case `snake_case` for project-defined C identifiers, including
+function, variable, type, and member names.  Use upper-case `SNAKE_CASE`
+for macro names.  Separate words with underscores; single-word names
+need no underscore.  Preserve externally specified identifiers, such as
+standard-library names and feature-test macros.  These naming rules
+take precedence over the coding guide's naming recommendations.
+Rename existing identifiers that do not follow these rules.
+
+Declare each variable with an initialiser in its own declaration.  A
+declaration may group variables only when none has an initialiser.
+
 Documentation follows the separate [document standards][doc-style],
 including its 72-character prose limit rather than the coding guide's
 79-character source-code limit.

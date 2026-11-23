@@ -21,8 +21,10 @@ static const char help[] =
 static const char *
 information(int argc, char *argv[])
 {
-	int c, i, helprequested = argc == 1, licenserequested = 0;
-	int versionrequested = 0;
+	int c, i;
+	int help_requested = argc == 1;
+	int license_requested = 0;
+	int version_requested = 0;
 	const char *arg;
 
 	opterr = 0;
@@ -32,12 +34,12 @@ information(int argc, char *argv[])
 			break;
 		if (arg[1] == '-') {
 			if (!strcmp(arg, "--help"))
-				helprequested = 1;
+				help_requested = 1;
 			else if (!strcmp(arg, "--version"))
-				versionrequested = 1;
+				version_requested = 1;
 			else if (!strcmp(arg, "--license") ||
 			    !strcmp(arg, "--licence"))
-				licenserequested = 1;
+				license_requested = 1;
 			optind = i + 1;
 			continue;
 		}
@@ -48,22 +50,22 @@ information(int argc, char *argv[])
 			if (c == -1)
 				break;
 			if (c == 'h' || c == 'H')
-				helprequested = 1;
+				help_requested = 1;
 			else if (c == 'V')
-				versionrequested = 1;
+				version_requested = 1;
 			else if (c == 'L')
-				licenserequested = 1;
+				license_requested = 1;
 		}
 	}
-	if (helprequested)
+	if (help_requested)
 		return help;
-	if (versionrequested)
+	if (version_requested)
 		return "leadnum " LEADNUM_VERSION "\n";
-	return licenserequested ? license : NULL;
+	return license_requested ? license : NULL;
 }
 
 static int
-outputerror(const char *operation, int error)
+output_error(const char *operation, int error)
 {
 	static const struct {
 		int error;
@@ -94,7 +96,8 @@ outputerror(const char *operation, int error)
 		{ EINTR, 1, NULL, "EINTR" },
 		{ ENXIO, 1, NULL, "ENXIO" },
 	};
-	const char *reason = NULL, *name = NULL;
+	const char *reason = NULL;
+	const char *name = NULL;
 	char native[96];
 	size_t i;
 	int status = 1;
@@ -125,12 +128,12 @@ outputerror(const char *operation, int error)
 }
 
 static int
-printinfo(const char *text)
+print_info(const char *text)
 {
 	if (fputs(text, stdout) == EOF)
-		return outputerror("write", errno);
+		return output_error("write", errno);
 	if (fflush(stdout) == EOF)
-		return outputerror("flush", errno);
+		return output_error("flush", errno);
 	return 0;
 }
 
@@ -143,6 +146,6 @@ main(int argc, char *argv[])
 	signal(SIGPIPE, SIG_IGN);
 #endif
 	if ((text = information(argc, argv)))
-		return printinfo(text);
+		return print_info(text);
 	return 0;
 }
