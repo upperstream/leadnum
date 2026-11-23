@@ -36,6 +36,8 @@
 
 ### Changed
 
+* Specify the manual's `SYNOPSIS` as the basis for help output from
+  `-h`, `-H`, `--help`, and invocation without arguments.
 * Require Git when opening tickets and stage the new ticket and updated
   `ISSUES.md`.  Closing also stages the updated list while preserving
   previously staged ticket contents and unrelated staged changes.

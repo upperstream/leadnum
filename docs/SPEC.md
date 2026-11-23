@@ -1112,6 +1112,11 @@ when the output is successfully written and flushed:
 * `-V`, `--version`: version information.
 * `-L`, `--licence`, `--license`: licensing text.
 
+Base the help text on the `SYNOPSIS` section of the
+[leadnum(1) manual page](../man/man1/leadnum.1), and keep its
+invocation forms in sync with that section.  Print the same help
+text for all three aliases and when invoked without arguments.
+
 Precedence is help, then version, then licence, then normal file
 processing.  Help ignores all other command-line parameters.
 Version takes precedence over licence and normal processing; licence
@@ -1212,8 +1217,8 @@ the project owner before implementing the affected behaviour.
   `cygwin1.dll` and Windows system DLLs, and that native Windows and
   MSYS2-hosted native builds have no dynamic dependencies other than
   Windows system DLLs, including the built-in UCRT.
-* Define the exact help text, version numbering, and the required
-  version-output contents.
+* Define the exact wording and layout of the synopsis-based help text,
+  version numbering, and the required version-output contents.
 
 ### Testing
 

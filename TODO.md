@@ -181,6 +181,10 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
   bytes, and unpaired surrogates.  Each diagnostic occupies one line.
 * [ ] Define the help text, version numbering, and version-output
   contents.
+  The help text for `-h`, `-H`, and `--help` is based on the
+  `SYNOPSIS` section of `man/man1/leadnum.1`, as specified in
+  `docs/SPEC.md`.  Exact wording and layout remain open, as do version
+  numbering and version-output contents.
 
 ## Build, installation, and distribution
 
