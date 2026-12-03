@@ -4,6 +4,16 @@
 
 ### Added
 
+* Rename positional filenames on POSIX platforms: match leading numbers
+  as specified in `docs/syntax.md`, resolve and deduplicate entries by
+  absolute pathname, skip irrelevant files with warnings, protect
+  existing destinations, and stop at the first error.  The `-k` and
+  `-v` options are accepted without effect for now.
+* Validate the command line, reporting invalid options and parameters
+  with status `255` and selection conflicts with status `22`.
+* Quote and escape pathnames in diagnostics, and keep number matching,
+  escaping, and POSIX filesystem calls in separate source files.
+* Add a rename integration suite and run it with `make test`.
 * Add `-V` and `--version` output using a generated C header and the
   authoritative `VERSION` file, fixed at `0.0.1` until requested
   otherwise.
@@ -45,6 +55,9 @@
 
 ### Changed
 
+* Drop the licensing-only checks that expected silence for invocations
+  without informational options, which now process files or report
+  errors.
 * Require `snake_case` for C identifiers and upper-case `SNAKE_CASE`
   for macros, and rename existing non-conforming identifiers while
   preserving externally specified names.

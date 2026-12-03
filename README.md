@@ -1,6 +1,6 @@
 # leadnum
 
-The planned `leadnum` command-line tool renames files by normalising the
+The `leadnum` command-line tool renames files by normalising the
 leading numeric part of each filename.  It converts accepted number
 forms to unpadded ASCII digits, retaining decimal full stops and range
 hyphens, then one space, leaving the remainder of the filename
@@ -23,13 +23,17 @@ usage.  Help follows the option-prefix and precedence rules below.
 The `-V` and `--version` options print `leadnum 0.0.1` and exit with
 status `0` when the output succeeds, unless help takes precedence.
 The `-L`, `--license`, and `--licence` options print the complete
-licence unless help or version output takes precedence.  Other
-invocations do nothing, print nothing, and return status `0`; file
-processing and general command-line validation are not implemented.
-The program does not rename files, and no installation procedure is
+licence unless help or version output takes precedence.
+
+Positional filenames (`leadnum [--] file ...`) are renamed as
+described below on POSIX systems, and invalid options and selection
+conflicts are reported.  The `-k` and `-v` options are accepted but do
+not yet change processing or output.  Filename lists selected with
+`-f` are not yet read: such an invocation prints nothing and returns
+status `0`.  Native Windows support and installation are not yet
 available.  The usage forms describe the intended full CLI.
 
-Build and run this initial executable:
+Build and run this executable:
 
     make build
     ./leadnum --help
@@ -244,9 +248,8 @@ interface, not verified build or installation procedures:
 * `make man`: regenerate the formatted plain-text manual using mandoc.
 * `make dist`: create the source-distribution tarball.
 
-The current integration suites check the intended full CLI and fail
-for behaviour not yet implemented by the partial program.  Both test
-targets return a non-zero status when either suite fails.
+The integration suites check the intended CLI behaviour implemented so
+far.  Both test targets return a non-zero status when any suite fails.
 
 See the [build specification](docs/SPEC.md#build-command-contract) for
 the development requirements and build policies.

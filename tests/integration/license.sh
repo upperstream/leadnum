@@ -13,8 +13,8 @@ fail()
 # Resolve paths before changing to a disposable working directory.
 root=$(CDPATH='' cd -P "$(dirname "$0")/../.." && pwd) || exit 1
 program=${1:-$root/leadnum}
-# The optional second argument selects incremental licensing acceptance.
-# Omitting it retains every full-contract diagnostic and filename case.
+# The optional second argument adds focused licensing acceptance checks
+# to the full-contract diagnostic and filename cases.
 selection=all
 case $# in
 0|1) ;;
@@ -141,20 +141,14 @@ for option in -L --license --licence; do
 	licensing "$option overrides a missing long-option value" \
 		--file "$option"
 
-	# Filename diagnostics belong to the full CLI, not this slice.
-	if [ "$selection" = all ]; then
-		printf 'leadnum: WARN: Skipping "%s": %s\n' \
-			"$option" 'No matching leading number.' \
-			> "$work/warning"
-		check_case "$option after -- is a filename" \
-			0 "$work/empty" "$work/warning" -- "$option"
-		printf 'leadnum: WARN: Skipping "%s": %s\n' \
-			notes.txt 'No matching leading number.' \
-			>> "$work/warning"
-		check_case \
-			"$option after a positional filename is a filename" \
-			0 "$work/empty" "$work/warning" notes.txt "$option"
-	fi
+	printf 'leadnum: WARN: Skipping "%s": %s\n' \
+		"$option" 'No matching leading number.' > "$work/warning"
+	check_case "$option after -- is a filename" \
+		0 "$work/empty" "$work/warning" -- "$option"
+	printf 'leadnum: WARN: Skipping "%s": %s\n' \
+		notes.txt 'No matching leading number.' >> "$work/warning"
+	check_case "$option after a positional filename is a filename" \
+		0 "$work/empty" "$work/warning" notes.txt "$option"
 	check_case "$option consumed by -f is an empty list filename" \
 		0 "$work/empty" "$work/empty" -f "$option"
 	check_case "$option attached to -f is an empty list filename" \
@@ -171,7 +165,7 @@ licensing 'A consumed L is not needed for a later licensing request' \
 # Version selection must defeat licensing in either order, but only
 # when the version request belongs to the option prefix.
 for version in -V --version; do
-	check_case "$version alone prints version, not silent fallback" \
+	check_case "$version alone prints version" \
 		0 "$work/version" "$work/empty" "$version"
 	for option in -L --license --licence; do
 		check_case "$version overrides earlier $option" \
@@ -191,60 +185,67 @@ for cluster in -LV -VL -vLV; do
 		0 "$work/version" "$work/empty" "$cluster"
 done
 
-# Keep the intended diagnostics enabled by default.  Only the explicit
-# incremental selection expects silent fallback instead of processing.
-if [ "$selection" = all ]; then
-	for option in --license --licence; do
-		for suffix in = =yes; do
-			argument=$option$suffix
-			printf 'leadnum: ERROR: Option "%s" %s\n' \
-				"$argument" 'does not take a value.' \
-				> "$work/error"
-			check_case "$argument is not a licensing request" \
-				255 "$work/empty" "$work/error" "$argument"
-		done
+for option in --license --licence; do
+	for suffix in = =yes ==L; do
+		argument=$option$suffix
+		printf 'leadnum: ERROR: Option "%s" does not take a value.\n' \
+			"$argument" > "$work/error"
+		check_case "$argument is not a licensing request" \
+			255 "$work/empty" "$work/error" "$argument"
 	done
+done
+for option in --licen --licenc; do
+	printf 'leadnum: ERROR: Unrecognised option "%s".\n' \
+		"$option" > "$work/error"
+	check_case "$option is not an accepted abbreviation" \
+		255 "$work/empty" "$work/error" "$option"
+done
+for option in --License --LICENCE --licensing --licenseL --licenceL; do
+	printf 'leadnum: ERROR: Unrecognised option "%s".\n' \
+		"$option" > "$work/error"
+	check_case "$option is not an exact licensing option name" \
+		255 "$work/empty" "$work/error" "$option"
+done
 
-	for option in --licen --licenc; do
-		printf 'leadnum: ERROR: Unrecognised option "%s".\n' \
-			"$option" > "$work/error"
-		check_case "$option is not an accepted abbreviation" \
-			255 "$work/empty" "$work/error" "$option"
-	done
-else
+# The focused selection adds precedence, cluster and consumed-value
+# checks.  An unprocessed -f list still prints nothing and succeeds.
+if [ "$selection" = --licensing-only ]; then
 	printf '%s\n' \
 		'Usage:' \
 		'leadnum [-k] [-v] [--] file ...' \
 		'leadnum [-k] [-v] -f list' \
 		'leadnum [-h] [-H] [-L] [-V]' > "$work/help"
 
-	# No processing or general diagnostics in this slice.
-	# These cases still require success, empty stderr and intact fixtures.
-	for argument in notes.txt '03 notes.txt' missing-file '' - -- \
-		-k -v -kv --keep-going --verbose \
-		-x '-?' --not-an-option --licen --licenc --License --LICENCE \
-		--licensing --license= --license=yes --licence= --licence=yes \
-		--license==L --licenseL --licenceL --help= --help=yes \
-		--file --file= -f; do
-		silent_case "$argument alone has silent fallback" "$argument"
-	done
-	silent_case 'Several ordinary filenames have silent fallback' \
-		notes.txt '03 notes.txt' missing-file
-	silent_case 'Processing flags with a file have silent fallback' \
-		-k -v --keep-going --verbose '03 notes.txt'
 	silent_case 'An attached missing list is not opened' -fmissing-list
 	silent_case 'A separate missing list is not opened' -f missing-list
 	silent_case 'A long missing list is not opened' --file=missing-list
-	silent_case 'A stdin list has silent fallback' -f -
-	silent_case 'Repeated list selection has silent fallback' \
-		-f missing-list -f another-list '03 notes.txt'
+	silent_case 'A stdin list prints nothing' -f -
+
+	# A missing positional source stops processing, so these cases
+	# show that a later licensing-looking token was only a filename.
+	printf 'leadnum: ERROR: Cannot inspect source "%s": %s\n' \
+		- 'No such file or directory.' > "$work/missing-dash"
+	for option in -L --license --licence; do
+		check_case "$option after a lone - is not recognised" \
+			2 "$work/empty" "$work/missing-dash" - "$option"
+	done
+	for cluster in -Lv -vL -xL -LL; do
+		printf 'leadnum: ERROR: Cannot inspect source "%s": %s\n' \
+			"$cluster" 'No such file or directory.' > "$work/error"
+		check_case "$cluster after -- is not recognised" \
+			2 "$work/empty" "$work/error" -- "$cluster"
+		check_case "$cluster after a filename is not recognised" \
+			2 "$work/empty" "$work/error" notes.txt "$cluster"
+		check_case "$cluster after a lone - is not recognised" \
+			2 "$work/empty" "$work/missing-dash" - "$cluster"
+	done
+	printf 'leadnum: ERROR: %s\n' \
+		'Cannot combine positional filenames with "-f" or "--file".' \
+		> "$work/error"
+	check_case 'A consumed licensing token does not resume after a file' \
+		22 "$work/empty" "$work/error" -f -L notes.txt --licence
 
 	for option in -L --license --licence; do
-		silent_case "$option after -- is not recognised" -- "$option"
-		silent_case "$option after a filename is not recognised" \
-			notes.txt "$option"
-		silent_case "$option after a lone - is not recognised" \
-			- "$option"
 		silent_case "$option in --file= is only a value" \
 			"--file=$option"
 		licensing "$option stays selected before --" "$option" -- -h
@@ -275,19 +276,10 @@ else
 		licensing "$cluster recognises licensing in a cluster" \
 			"$cluster"
 	done
-	for cluster in -Lv -vL -xL -LL; do
-		silent_case "$cluster after -- is not recognised" -- "$cluster"
-		silent_case "$cluster after a filename is not recognised" \
-			notes.txt "$cluster"
-		silent_case "$cluster after a lone - is not recognised" \
-			- "$cluster"
-	done
 	for value in L vL --license --licence --help -Lh; do
 		silent_case "The -f$value remainder is only a value" "-f$value"
 	done
 	silent_case 'A separate help-looking value is not help' -f --help
-	silent_case 'A consumed licensing token does not resume after a file' \
-		-f -L notes.txt --licence
 	licensing 'A bare --file does not consume licensing' --file -L
 	licensing 'An invalid licensing value does not defeat a valid alias' \
 		--license=yes --licence

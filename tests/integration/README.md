@@ -21,11 +21,11 @@ See the [tool instructions](../../tools/README.md) for its interface.
 
 ## Executable tests
 
-Build the executable and run the licensing and help tests from the
-repository root with `make test-integration` (or `make it`).  The
-`make test` target currently runs the same suites; unit tests remain
-planned.
-Both suites run even if the first fails.  Either failure makes the
+Build the executable and run the licensing, help, version, and rename
+tests from the repository root with `make test-integration` (or
+`make it`).  The `make test` target currently runs the same suites;
+unit tests remain planned.
+Each suite runs even if an earlier one fails.  Any failure makes the
 target return non-zero.
 
 ### Licensing tests
@@ -40,7 +40,7 @@ The tests require only a POSIX shell and POSIX utilities.  Temporary
 files are created under `TMPDIR`, or the invoking working directory
 when it is unset, and removed on exit.
 
-The 50 cases cover `-L`, `--license`, and `--licence`, including:
+The 92 cases cover `-L`, `--license`, and `--licence`, including:
 
 * Exact output compared byte for byte with `LICENSE.txt`, successful
   exit status, and empty standard error.
@@ -50,7 +50,7 @@ The 50 cases cover `-L`, `--license`, and `--licence`, including:
 * No renaming or changes to fixture contents.
 * Option-prefix boundaries at `--` and the first positional filename.
 * Informational-looking tokens consumed as list-file option values.
-* Rejection of long-option abbreviations and unexpected values.
+* Rejection of inexact long-option names and unexpected values.
 
 Each case uses a separate disposable directory.  Output comparisons
 include trailing whitespace and the final newline.  Error and warning
@@ -58,21 +58,18 @@ expectations follow the
 [diagnostic catalogue](../../docs/diagnostics.md).
 The script reports each case and returns non-zero if any case fails.
 
-Build the current partial executable with `make build`.  Only recognised
-help or licensing requests produce output.  Other invocations do
-nothing and return status `0`, so full-contract filename warnings and
-invalid-option diagnostics are expected to fail until implemented.
-No replacement command-line implementation is supplied by these tests.
+Build the executable with `make build`.  No replacement command-line
+implementation is supplied by these tests.
 
-Run the current licensing-selection checks separately:
+Run the focused licensing acceptance checks with:
 
     sh tests/integration/license.sh ./leadnum --licensing-only
 
-This selection checks exact licensing output, silent fallback when no
-informational request is selected, parsing boundaries, consumed values,
-and unchanged help behaviour.  It omits the default suite's filename
-warnings and invalid-option diagnostics without changing their
-full-contract expectations.
+This selection runs the default cases and adds further checks of
+precedence over help, short-option clusters, parsing boundaries, and
+consumed option values, for 184 cases in total.  Because list
+processing is not yet implemented, `-f` list cases expect no output
+and status `0`.
 
 ### Help tests
 
@@ -87,10 +84,51 @@ clusters, precedence, and unchanged disposable fixtures.  Boundary
 checks use licensing as a lower-priority informational request to
 distinguish help from positional filenames and consumed option values.
 
-For the currently implemented help-selection slice alone, run:
+For the focused help acceptance checks alone, run:
 
     sh tests/integration/help.sh ./leadnum --help-only
 
-This selection omits three full-contract cases: two invalid-value
-diagnostics and a normal filename warning.  The default suite retains
-those cases and reports their failures until those features exist.
+This selection omits three full-contract cases from the default suite:
+two invalid-value diagnostics and a normal filename warning.
+
+### Rename tests
+
+Run the positional rename suite against the built executable:
+
+    sh tests/integration/rename.sh ./leadnum
+
+The same optional executable-path rules and temporary-file requirements
+apply as for the licensing suite.  The script must run under `dash` and
+other POSIX shells.  Non-ASCII and invalid filenames are created with
+octal escapes, so the script itself is plain ASCII.
+
+The 259 cases cover `leadnum [--] file ...`, including:
+
+* Renames for each accepted number form in the
+  [syntax rules](../../docs/syntax.md): ASCII and fullwidth digits,
+  leading zeroes, decimal and range numbers, every wrapper, closing
+  parentheses, single-character forms at their range boundaries, and
+  each separator class.
+* Skip warnings for names without a matching leading number and for
+  names already in canonical form.
+* Relative, absolute, `./`, and `dir/../dir` spellings, with messages
+  keeping the supplied directory spelling.
+* Deduplication by absolute pathname, including through a directory
+  symbolic link, and processing in C byte order.
+* Symbolic-link sources and destinations, existing destinations,
+  directories, FIFOs, missing files, and parent-resolution failures.
+* Stopping at the first error without rolling back earlier renames.
+* Invalid UTF-8 pathnames, escaping in diagnostics, and the
+  1024-entry limit.
+* Option-prefix boundaries and every command-line syntax and
+  selection diagnostic.
+
+Each case checks the exit status, exact standard output and standard
+error, the resulting directory listing, file contents, and link
+targets.  The suite does not test the effects of `-k` or `-v`, or
+processing of `-f` lists.  Because `-v` output is outside its scope,
+standard output is not compared when `-v` is given.
+
+Cases that need a non-root user or `/dev/full` are reported as skipped
+when that requirement is not met.  The case-sensitivity check is
+skipped on a case-insensitive filesystem.

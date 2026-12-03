@@ -6,6 +6,9 @@ CFLAGS = -O2
 LDFLAGS =
 LDLIBS =
 
+SRC = src/leadnum.c src/license.c src/match.c src/posix.c src/text.c
+HDR = src/fs.h src/match.h src/text.h src/version.h
+
 help:
 	@echo "Available targets:"
 	@echo "  build          Build the executable."
@@ -25,11 +28,12 @@ test-integration: build
 	sh tests/integration/license.sh ./leadnum || status=1; \
 	sh tests/integration/help.sh ./leadnum || status=1; \
 	sh tests/integration/version.sh ./leadnum || status=1; \
+	sh tests/integration/rename.sh ./leadnum || status=1; \
 	exit $$status
 
 it: test-integration
 
-leadnum: src/leadnum.c src/license.c src/version.h VERSION tools/version.awk
+leadnum: $(SRC) $(HDR) VERSION tools/version.awk
 	compiler='$(CC)'; \
 	case "$$(uname -s)" in \
 	Linux) : "$${compiler:=musl-gcc}"; linkflags=-static ;; \
@@ -37,7 +41,7 @@ leadnum: src/leadnum.c src/license.c src/version.h VERSION tools/version.awk
 	*) : "$${compiler:=cc}"; linkflags=-static ;; \
 	esac; \
 	$$compiler $(CPPFLAGS) $(CFLAGS) -std=c17 $(LDFLAGS) \
-	    -o $@ src/leadnum.c src/license.c $(LDLIBS) $$linkflags
+	    -o $@ $(SRC) $(LDLIBS) $$linkflags
 
 clean:
 	rm -f leadnum leadnum.exe

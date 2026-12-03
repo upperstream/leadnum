@@ -155,9 +155,10 @@ conducted at the final stage.
 ## Verification and reporting
 
 The current executable implements help, version, and licensing
-selection.  Other invocations do nothing, print nothing, and return
-status `0`; normal file processing and general command-line validation
-remain planned.
+selection, command-line validation, and positional rename mode on
+POSIX platforms.  The `-k` and `-v` options are accepted without
+effect, and a valid `-f` invocation does nothing and returns status
+`0`; their behaviour and the native Windows adapter remain planned.
 The current version is `0.0.1`; do not increment it without an explicit
 request from the project owner.  Keep `VERSION` authoritative and
 regenerate `src/version.h` rather than editing the header manually.
@@ -166,9 +167,9 @@ suites.  Run the incremental acceptance checks separately with
 `sh tests/integration/help.sh ./leadnum --help-only`,
 `sh tests/integration/version.sh ./leadnum --version-only`, and
 `sh tests/integration/license.sh ./leadnum --licensing-only`.
-The full suites test intended CLI behaviour not implemented yet;
-record their baseline failures separately from new failures.  Unit
-tests and installation targets remain planned.
+Run `sh tests/integration/rename.sh ./leadnum` for positional rename
+mode.  The suites do not yet cover `-k`, `-v`, or `-f` list
+processing.  Unit tests and installation targets remain planned.
 
 Run the ticket tool tests with `sh tests/integration/issue.sh`.
 Set `ISSUE_SHELL` to select another shell for the tool.  These tests
