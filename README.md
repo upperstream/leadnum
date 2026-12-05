@@ -45,6 +45,9 @@ Override it with a make command-line assignment such as
 `make build CC=musl-gcc`.  Use `make clean` to remove the executable.
 Invocation of `make` without a target prints the available targets.
 
+A continuous integration workflow automatically builds and tests the
+executable on push events, running on Ubuntu and macOS runners.
+
 ## Intended usage
 
 ### Selecting files

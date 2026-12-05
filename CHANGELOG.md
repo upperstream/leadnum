@@ -4,6 +4,8 @@
 
 ### Added
 
+* Add GitHub Actions workflow to build and test on push events, running
+  on Ubuntu and macOS with Apple Silicon runners.
 * Rename positional filenames on POSIX platforms: match leading numbers
   as specified in `docs/syntax.md`, resolve and deduplicate entries by
   absolute pathname, skip irrelevant files with warnings, protect

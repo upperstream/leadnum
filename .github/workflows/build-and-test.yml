@@ -1,0 +1,21 @@
+name: Build and Test
+
+on:
+  push:
+    branches:
+      - '*'
+
+jobs:
+  build-and-test:
+    strategy:
+      matrix:
+        runner:
+          - ubuntu-latest
+          - macos-27
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build artifact
+        run: make build
+      - name: Run tests
+        run: make test

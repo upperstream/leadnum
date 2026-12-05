@@ -162,6 +162,12 @@ effect, and a valid `-f` invocation does nothing and returns status
 The current version is `0.0.1`; do not increment it without an explicit
 request from the project owner.  Keep `VERSION` authoritative and
 regenerate `src/version.h` rather than editing the header manually.
+
+A GitHub Actions workflow automatically verifies builds and tests on
+push events, running on Ubuntu and macOS runners.  All commits must
+pass the automated workflow; do not commit changes that cause test
+failures.
+
 Use `make build` to build it and `make test` to run all integration
 suites.  Run the incremental acceptance checks separately with
 `sh tests/integration/help.sh ./leadnum --help-only`,
