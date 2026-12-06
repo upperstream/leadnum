@@ -4,6 +4,9 @@
 
 ### Added
 
+* Add a feature-request ticket for `-n` and `--dry-run` previews of
+  positional and list-file renames, using the verbose output format
+  with `rename:` instead of `renamed:`.
 * Add `-v` and `--verbose` output for positional files, printing each
   completed rename with escaped pathnames and stopping on output
   failures without rolling back completed renames.
