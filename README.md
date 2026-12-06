@@ -27,11 +27,12 @@ licence unless help or version output takes precedence.
 
 Positional filenames (`leadnum [--] file ...`) are renamed as
 described below on POSIX systems, and invalid options and selection
-conflicts are reported.  The `-k` and `-v` options are accepted but do
-not yet change processing or output.  Filename lists selected with
-`-f` are not yet read: such an invocation prints nothing and returns
-status `0`.  Native Windows support and installation are not yet
-available.  The usage forms describe the intended full CLI.
+conflicts are reported.  Use `-v` or `--verbose` before the filenames
+to print each completed rename.  The `-k` option is accepted but does
+not yet change processing.  Filename lists selected with `-f` are not
+yet read: such an invocation prints nothing and returns status `0`.
+Native Windows support and installation are not yet available.  The
+usage forms describe the intended full CLI.
 
 Build and run this executable:
 

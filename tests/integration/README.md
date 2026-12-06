@@ -102,7 +102,7 @@ apply as for the licensing suite.  The script must run under `dash` and
 other POSIX shells.  Non-ASCII and invalid filenames are created with
 octal escapes, so the script itself is plain ASCII.
 
-The 259 cases cover `leadnum [--] file ...`, including:
+The 309 cases cover `leadnum [-v] [--] file ...`, including:
 
 * Renames for each accepted number form in the
   [syntax rules](../../docs/syntax.md): ASCII and fullwidth digits,
@@ -122,12 +122,17 @@ The 259 cases cover `leadnum [--] file ...`, including:
   1024-entry limit.
 * Option-prefix boundaries and every command-line syntax and
   selection diagnostic.
+* Exact `-v` and `--verbose` output, repeated and clustered flags,
+  supplied path spellings, deduplication, ordering, and escaping.
+* Fatal verbose output failures, including broken pipes, with no
+  rollback of the completed rename or processing of later entries.
 
 Each case checks the exit status, exact standard output and standard
 error, the resulting directory listing, file contents, and link
-targets.  The suite does not test the effects of `-k` or `-v`, or
-processing of `-f` lists.  Because `-v` output is outside its scope,
-standard output is not compared when `-v` is given.
+targets as applicable.  Output-failure cases check the status,
+diagnostics, and filesystem rather than comparing failed output.
+The suite does not test entry-error continuation with `-k` or
+processing of `-f` lists.
 
 Cases that need a non-root user or `/dev/full` are reported as skipped
 when that requirement is not met.  The case-sensitivity check is

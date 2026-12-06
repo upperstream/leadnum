@@ -4,6 +4,11 @@
 
 ### Added
 
+* Add `-v` and `--verbose` output for positional files, printing each
+  completed rename with escaped pathnames and stopping on output
+  failures without rolling back completed renames.
+* Extend rename integration coverage for verbose flags, pathname
+  spellings, deduplication, ordering, escaping, and output failures.
 * Add GitHub Actions workflow to build and test on push events, running
   on Ubuntu and macOS with Apple Silicon runners.
 * Rename positional filenames on POSIX platforms: match leading numbers

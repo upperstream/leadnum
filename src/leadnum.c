@@ -31,6 +31,7 @@ struct options {
 	int help;
 	int version;
 	int license;
+	int verbose;
 	int files;
 	int error;
 	const char *argument;
@@ -260,6 +261,20 @@ print_info(const char *text)
 	return 0;
 }
 
+static int
+print_rename(const struct entry *e, const char *shown)
+{
+	if (fputs("renamed: ", stdout) == EOF ||
+	    put_quoted(e->arg, strlen(e->arg), stdout) == EOF ||
+	    fputs(" -> ", stdout) == EOF ||
+	    put_quoted(shown, strlen(shown), stdout) == EOF ||
+	    putc('\n', stdout) == EOF)
+		return output_error("write", errno);
+	if (fflush(stdout) == EOF)
+		return output_error("flush", errno);
+	return 0;
+}
+
 static void
 set_error(struct options *o, int error, const char *argument)
 {
@@ -278,6 +293,8 @@ set_option(struct options *o, int c)
 		o->version = 1;
 	else if (c == 'L')
 		o->license = 1;
+	else if (c == 'v')
+		o->verbose = 1;
 	else if (c == 'f')
 		o->files++;
 }
@@ -494,7 +511,7 @@ rename_entry(const struct entry *e, const char *target, const char *shown)
 }
 
 static int
-process_entry(const struct entry *e)
+process_entry(const struct entry *e, int verbose)
 {
 	char *name = NULL;
 	char *target = NULL;
@@ -536,6 +553,8 @@ process_entry(const struct entry *e)
 		memcpy(shown, e->arg, dir_len);
 		strcpy(shown + dir_len, name);
 		status = rename_entry(e, target, shown);
+		if (!status && verbose)
+			status = print_rename(e, shown);
 	}
 	free(name);
 	free(target);
@@ -544,7 +563,7 @@ process_entry(const struct entry *e)
 }
 
 static int
-process(char *args[], size_t n)
+process(char *args[], size_t n, int verbose)
 {
 	struct entry *entries;
 	size_t i, j;
@@ -579,7 +598,7 @@ process(char *args[], size_t n)
 		}
 		n = j;
 		for (i = 0; i < n && !status; i++)
-			status = process_entry(&entries[i]);
+			status = process_entry(&entries[i], verbose);
 	}
 	for (i = 0; i < n; i++)
 		free(entries[i].path);
@@ -619,5 +638,5 @@ main(int argc, char *argv[])
 		    "No filenames or filename list specified.");
 	if (o.files)
 		return 0;
-	return process(argv + first, count);
+	return process(argv + first, count, o.verbose);
 }

@@ -119,7 +119,9 @@ begin()
 	run_dir=$case_dir
 	run_locale=
 	stderr_target=
-	check_stdout=1
+	stderr_alternative=
+	stdout_target=$work/stdout
+	stdout_pipe=0
 	ok=1
 	: > "$work/expected-stdout"
 	: > "$work/expected-stderr"
@@ -172,6 +174,24 @@ expect_warning()
 	printf 'leadnum: WARN: %s\n' "$1" >> "$work/expected-stderr"
 }
 
+# Arguments contain the escaped fields, not literal filesystem names.
+expect_rename()
+{
+	printf 'renamed: "%s" -> "%s"\n' "$1" "$2" \
+		>> "$work/expected-stdout"
+}
+
+# Buffering may expose a device failure at the write or explicit flush.
+# Both alternatives require exactly one diagnostic after any warnings.
+expect_output_failure()
+{
+	stderr_alternative=$work/expected-flush-stderr
+	cp "$work/expected-stderr" "$stderr_alternative"
+	expect_error "Cannot write standard output: $1."
+	printf 'leadnum: ERROR: Cannot flush standard output: %s.\n' \
+		"$1" >> "$stderr_alternative"
+}
+
 # The arguments of these helpers are already quoted-field contents.
 no_match()
 {
@@ -198,31 +218,38 @@ run()
 	expected_status=$1
 	shift
 	status=0
-	if [ -n "$stderr_target" ]; then
-		(cd "$run_dir" && exec "$program" "$@") < /dev/null \
-			> "$work/stdout" 2> "$stderr_target" || status=$?
-	else
-		(cd "$run_dir" &&
-			if [ -n "$run_locale" ]; then
-				LC_ALL=$run_locale
-				export LC_ALL
-			fi &&
-			exec "$program" "$@") < /dev/null \
-			> "$work/stdout" 2> "$work/stderr" || status=$?
-	fi
+	(
+		cd "$run_dir" || exit 1
+		if [ -n "$run_locale" ]; then
+			LC_ALL=$run_locale
+			export LC_ALL
+		fi
+		exec 2> "${stderr_target:-$work/stderr}"
+		if [ "$stdout_pipe" -eq 1 ]; then
+			exec 1>&3
+		else
+			exec 1> "$stdout_target"
+		fi
+		exec "$program" "$@"
+	) < /dev/null || status=$?
 	if [ "$status" -ne "$expected_status" ]; then
 		note "Expected status $expected_status; got $status."
 	fi
-	if [ "$check_stdout" -eq 1 ] &&
+	if [ "$stdout_pipe" -eq 0 ] &&
+		[ "$stdout_target" = "$work/stdout" ] &&
 		! cmp -s "$work/expected-stdout" "$work/stdout"; then
 		note 'Unexpected standard output.'
+		show 'Expected:' "$work/expected-stdout"
 		show 'Actual:' "$work/stdout"
 	fi
 	if [ -z "$stderr_target" ] &&
 		! cmp -s "$work/expected-stderr" "$work/stderr"; then
-		note 'Unexpected standard error.'
-		show 'Expected:' "$work/expected-stderr"
-		show 'Actual:' "$work/stderr"
+		if [ -z "$stderr_alternative" ] ||
+			! cmp -s "$stderr_alternative" "$work/stderr"; then
+			note 'Unexpected standard error.'
+			show 'Expected:' "$work/expected-stderr"
+			show 'Actual:' "$work/stderr"
+		fi
 	fi
 }
 
@@ -1215,7 +1242,7 @@ expect_tree '03 a.txt'
 expect_file '03 a.txt'
 finish
 
-# Processing options are accepted; their effects are not tested here.
+# Keep-going is accepted; entry-error continuation is outside this suite.
 for option in -k --keep-going; do
 	begin "$option is accepted with a positional file"
 	make_file '03 a.txt'
@@ -1230,16 +1257,216 @@ run 0 -k -- '03 a.txt'
 expect_tree '3 a.txt'
 expect_file '3 a.txt' '03 a.txt'
 finish
-# Verbose output is outside this suite, so standard output is unchecked.
-for option in -v --verbose -kv; do
-	begin "$option is accepted with a positional file"
-	check_stdout=0
+# Verbose positional output, including repetition and short clusters.
+for option in -v --verbose -vv -kv -vk -kvv; do
+	begin "$option prints one completed positional rename"
 	make_file '03 a.txt'
+	expect_rename '03 a.txt' '3 a.txt'
 	run 0 "$option" '03 a.txt'
 	expect_tree '3 a.txt'
 	expect_file '3 a.txt' '03 a.txt'
 	finish
 done
+
+begin 'Repeated short and long verbose flags print only one line'
+make_file '03 a.txt'
+expect_rename '03 a.txt' '3 a.txt'
+run 0 -v --verbose -v --verbose '03 a.txt'
+expect_tree '3 a.txt'
+expect_file '3 a.txt' '03 a.txt'
+finish
+
+begin 'Verbose before -- still renames a positional file'
+make_file '03 -x'
+expect_rename '03 -x' '3 -x'
+run 0 --verbose -- '03 -x'
+expect_tree '3 -x'
+expect_file '3 -x' '03 -x'
+finish
+
+for option in -v --verbose; do
+	begin "$option after -- is a filename, not a verbose request"
+	make_file '03 a.txt' "$option"
+	no_match "$option"
+	run 0 -- '03 a.txt' "$option"
+	expect_tree '3 a.txt' "$option"
+	expect_file '3 a.txt' '03 a.txt'
+	expect_file "$option"
+	finish
+
+	begin "$option after the first filename does not enable output"
+	make_file '03 a.txt' "$option"
+	no_match "$option"
+	run 0 '03 a.txt' "$option"
+	expect_tree '3 a.txt' "$option"
+	expect_file '3 a.txt' '03 a.txt'
+	expect_file "$option"
+	finish
+done
+
+begin 'Verbose mode does not resume option parsing after a filename'
+make_file '03 a.txt' --verbose
+no_match --verbose
+expect_rename '03 a.txt' '3 a.txt'
+run 0 -v '03 a.txt' --verbose
+expect_tree '3 a.txt' --verbose
+expect_file '3 a.txt' '03 a.txt'
+expect_file --verbose
+finish
+
+for spelling in 'sub/03 a.txt' './sub/03 a.txt' \
+	'sub/../sub/03 a.txt' 'sub//03 a.txt' absolute; do
+	begin "Verbose output preserves directory spelling: $spelling"
+	make_dir sub
+	make_file 'sub/03 a.txt'
+	if [ "$spelling" = absolute ]; then
+		spelling="$case_dir/sub/03 a.txt"
+	fi
+	expect_rename "$spelling" "${spelling%/*}/3 a.txt"
+	run 0 -v "$spelling"
+	expect_tree sub 'sub/3 a.txt'
+	expect_file 'sub/3 a.txt' 'sub/03 a.txt'
+	finish
+done
+
+for first in './sub/03 a.txt' 'sub//03 a.txt'; do
+	begin "Verbose deduplication retains the first spelling: $first"
+	make_dir sub
+	make_file 'sub/03 a.txt'
+	expect_rename "$first" "${first%/*}/3 a.txt"
+	run 0 -v "$first" 'sub/03 a.txt' "$case_dir/sub/03 a.txt"
+	expect_tree sub 'sub/3 a.txt'
+	expect_file 'sub/3 a.txt' 'sub/03 a.txt'
+	finish
+done
+
+begin 'Verbose deduplication keeps a directory symlink spelling'
+make_dir real
+make_link real link
+make_file 'real/03 a.txt'
+expect_rename 'link/03 a.txt' 'link/3 a.txt'
+run 0 -v 'link/03 a.txt' 'real/03 a.txt'
+expect_tree real link 'real/3 a.txt'
+expect_file 'real/3 a.txt' 'real/03 a.txt'
+expect_link link real
+finish
+
+begin 'Verbose lines follow resolved byte order, not input spelling'
+make_dir B a
+make_file 'B/03 z.txt' 'a/01 x.txt' "${fw2}b.txt"
+expect_rename 'B/03 z.txt' 'B/3 z.txt'
+expect_rename './a/01 x.txt' './a/1 x.txt'
+expect_rename "${fw2}b.txt" '2 b.txt'
+run_locale=en_US.UTF-8
+run 0 -v "${fw2}b.txt" './a/01 x.txt' 'B/03 z.txt'
+expect_tree B a 'B/3 z.txt' 'a/1 x.txt' '2 b.txt'
+expect_file 'B/3 z.txt' 'B/03 z.txt'
+expect_file 'a/1 x.txt' 'a/01 x.txt'
+expect_file '2 b.txt' "${fw2}b.txt"
+finish
+
+begin 'Verbose skips warn on stderr without rename lines'
+make_file '01 a.txt' '3 b.txt' notes.txt
+make_fifo '02 fifo'
+unsupported '02 fifo'
+canonical '3 b.txt'
+no_match notes.txt
+expect_rename '01 a.txt' '1 a.txt'
+run 0 -v notes.txt '3 b.txt' '02 fifo' '01 a.txt'
+expect_tree '1 a.txt' '02 fifo' '3 b.txt' notes.txt
+expect_file '1 a.txt' '01 a.txt'
+expect_file '3 b.txt'
+expect_file notes.txt
+finish
+
+begin 'Verbose output reports a renamed symbolic link'
+make_file target.txt
+make_link target.txt '03 link.txt'
+expect_rename '03 link.txt' '3 link.txt'
+run 0 -v '03 link.txt'
+expect_tree target.txt '3 link.txt'
+expect_file target.txt
+expect_link '3 link.txt' target.txt
+finish
+
+begin 'Verbose mode prints no stdout when every entry is skipped'
+make_file '3 b.txt' notes.txt
+make_fifo '02 fifo'
+unsupported '02 fifo'
+canonical '3 b.txt'
+no_match notes.txt
+run 0 --verbose notes.txt '3 b.txt' '02 fifo'
+expect_tree '02 fifo' '3 b.txt' notes.txt
+expect_file '3 b.txt'
+expect_file notes.txt
+finish
+
+begin 'Verbose output does not claim a refused rename succeeded'
+make_file '01 a.txt' '02 b.txt' '2 b.txt' '03 c.txt'
+expect_rename '01 a.txt' '1 a.txt'
+exists_error '02 b.txt' '2 b.txt'
+run 17 -v '03 c.txt' '02 b.txt' '01 a.txt'
+expect_tree '1 a.txt' '02 b.txt' '2 b.txt' '03 c.txt'
+expect_file '1 a.txt' '01 a.txt'
+expect_file '02 b.txt'
+expect_file '2 b.txt'
+expect_file '03 c.txt'
+finish
+
+begin 'Verbose inspection errors leave completed renames in place'
+make_file '01 a.txt' '03 c.txt'
+expect_rename '01 a.txt' '1 a.txt'
+expect_error 'Cannot inspect source "02 missing.txt": No such file or directory.'
+run 2 -v '03 c.txt' '02 missing.txt' '01 a.txt'
+expect_tree '1 a.txt' '03 c.txt'
+expect_file '1 a.txt' '01 a.txt'
+expect_file '03 c.txt'
+finish
+
+begin 'Verbose resolution errors produce no success lines'
+make_file '01 a.txt'
+expect_error 'Cannot resolve parent directory of "nodir/02 b.txt": No such file or directory.'
+run 2 -v '01 a.txt' 'nodir/02 b.txt'
+expect_tree '01 a.txt'
+expect_file '01 a.txt'
+finish
+
+begin 'Verbose invalid UTF-8 produces no success lines'
+make_file '01 a.txt'
+expect_error 'Invalid UTF-8 in pathname "02 \xFF.txt".'
+run 42 -v '01 a.txt' "$(printf '02 \377.txt')"
+expect_tree '01 a.txt'
+expect_file '01 a.txt'
+finish
+
+# Verify the same escaping contract in both success fields.  Remainders
+# are preceded by x so that control characters are not number separators.
+verbose_escape_case()
+{
+	begin "Verbose escaping: $1"
+	make_file "03 x$2.txt"
+	expect_rename "03 x$3.txt" "3 x$3.txt"
+	run 0 -v "03 x$2.txt"
+	expect_tree "3 x$2.txt"
+	expect_file "3 x$2.txt" "03 x$2.txt"
+	finish
+}
+verbose_escape_case 'double quote' '"' '\"'
+verbose_escape_case 'backslash' "\\" "\\\\"
+verbose_escape_case 'literal backslash and n' '\n' '\\n'
+verbose_escape_case tab "$(printf '\011')" "$(printf '\134t')"
+verbose_escape_case 'carriage return' "$(printf '\r')" '\r'
+verbose_escape_case 'line feed' "$(printf '\n_')" '\n_'
+verbose_escape_case U+0001 "$(printf '\001')" '\x01'
+verbose_escape_case escape "$(printf '\033')" '\x1B'
+verbose_escape_case DEL "$(printf '\177')" '\x7F'
+verbose_escape_case U+0085 "$nel" '\u{85}'
+verbose_escape_case U+200B "$zwsp" '\u{200B}'
+verbose_escape_case U+00AD "$shy" '\u{AD}'
+verbose_escape_case U+FEFF "$bom" '\u{FEFF}'
+verbose_escape_case U+2028 "$line_sep" '\u{2028}'
+verbose_escape_case U+2029 "$para_sep" '\u{2029}'
+verbose_escape_case 'ordinary Unicode' "$kana_note" "$kana_note"
 
 # Command-line syntax errors.
 cli_case 'An unrecognised long option' 255 \
@@ -1304,8 +1531,71 @@ for arguments in -- -k -v --keep-going --verbose '-k -v' '-kv --'; do
 		'No filenames or filename list specified.' $arguments
 done
 
-# Standard-error failure, where a full device is available.
+# A reader opens the FIFO only long enough to connect the writer.  Wait
+# for it to exit before invoking the program, leaving no reader and no
+# scheduling race, external timeout, or non-POSIX pipefail requirement.
+for option in -v -kv --verbose; do
+	begin "$option treats a broken stdout pipe as fatal status 32"
+	make_file '01 a.txt' '02 b.txt'
+	expect_output_failure 'Broken pipe'
+	mkfifo "$work/closed-pipe"
+	(exec 3< "$work/closed-pipe") &
+	reader=$!
+	exec 3> "$work/closed-pipe"
+	wait "$reader" || fail 'Cannot prepare broken-pipe reader'
+	stdout_pipe=1
+	run 32 "$option" '02 b.txt' '01 a.txt'
+	exec 3>&-
+	rm "$work/closed-pipe"
+	expect_tree '1 a.txt' '02 b.txt'
+	expect_file '1 a.txt' '01 a.txt'
+	expect_file '02 b.txt'
+	finish
+done
+
+# Output failures, where a full device is available.
 if [ -c /dev/full ] && ! (printf x > /dev/full) 2>/dev/null; then
+	for option in -v -kv --verbose; do
+		begin "$option stops after a full stdout device, despite warnings"
+		make_file 00 '01 a.txt' '02 b.txt'
+		no_match 00
+		expect_output_failure 'No space left on device'
+		stdout_target=/dev/full
+		run 28 "$option" '02 b.txt' '01 a.txt' 00
+		expect_tree 00 '1 a.txt' '02 b.txt'
+		expect_file 00
+		expect_file '1 a.txt' '01 a.txt'
+		expect_file '02 b.txt'
+		finish
+	done
+
+	begin 'Long keep-going cannot continue after a stdout failure'
+	make_file '01 a.txt' '02 b.txt'
+	expect_output_failure 'No space left on device'
+	stdout_target=/dev/full
+	run 28 --keep-going --verbose '02 b.txt' '01 a.txt'
+	expect_tree '1 a.txt' '02 b.txt'
+	expect_file '1 a.txt' '01 a.txt'
+	expect_file '02 b.txt'
+	finish
+
+	begin 'A failed stdout diagnostic keeps the original broken-pipe status'
+	make_file '01 a.txt' '02 b.txt'
+	mkfifo "$work/closed-pipe"
+	(exec 3< "$work/closed-pipe") &
+	reader=$!
+	exec 3> "$work/closed-pipe"
+	wait "$reader" || fail 'Cannot prepare broken-pipe reader'
+	stdout_pipe=1
+	stderr_target=/dev/full
+	run 32 -kv '02 b.txt' '01 a.txt'
+	exec 3>&-
+	rm "$work/closed-pipe"
+	expect_tree '1 a.txt' '02 b.txt'
+	expect_file '1 a.txt' '01 a.txt'
+	expect_file '02 b.txt'
+	finish
+
 	begin 'A warning written to a full device fails with status 28'
 	make_file notes.txt
 	stderr_target=/dev/full
@@ -1322,6 +1612,14 @@ if [ -c /dev/full ] && ! (printf x > /dev/full) 2>/dev/null; then
 	expect_file 'b/03 x.txt'
 	finish
 else
+	for option in -v -kv --verbose; do
+		skip "$option stops after a full stdout device, despite warnings" \
+			'no /dev/full'
+	done
+	skip 'Long keep-going cannot continue after a stdout failure' \
+		'no /dev/full'
+	skip 'A failed stdout diagnostic keeps the original broken-pipe status' \
+		'no /dev/full'
 	skip 'A warning written to a full device fails with status 28' \
 		'no /dev/full'
 	skip 'A standard-error failure stops later renames' 'no /dev/full'
