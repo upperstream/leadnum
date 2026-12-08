@@ -3,8 +3,10 @@
 This document is authoritative for acceptable filenames to rename,
 number matching, and canonical output.
 
+Links to `SPEC.md` refer to the source tree, not an installed file.
+
 Supplied pathnames must satisfy the
-[pathname encoding requirements](SPEC.md#pathname-encoding) before
+[pathname encoding requirements](../SPEC.md#pathname-encoding) before
 number matching.  Invalid encoding is an error, not an unmatched
 numeric prefix.
 

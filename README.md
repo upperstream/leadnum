@@ -255,7 +255,7 @@ interface, not verified build or installation procedures:
 The integration suites check the intended CLI behaviour implemented so
 far.  Both test targets return a non-zero status when any suite fails.
 
-See the [build specification](docs/SPEC.md#build-command-contract) for
+See the [build specification](SPEC.md#build-command-contract) for
 the development requirements and build policies.
 
 ## Contributing

@@ -1,10 +1,12 @@
 # Diagnostic catalogue
 
 This catalogue defines the exact input, processing, output, and skip
-diagnostics required by the [program specification](SPEC.md).  The
+diagnostics required by the [program specification](../SPEC.md).  The
 specification defines error conditions, exit statuses, continuation,
 and quoting.  Apply this catalogue with those requirements, including
 the fatal-output-failure and first-error rules.
+
+Links to `SPEC.md` refer to the source tree, not an installed file.
 
 ## Representation
 
@@ -315,4 +317,4 @@ fatal-error requirements.
 
 This catalogue covers the input, processing, output, and skip
 conditions currently specified by the project.  Help text and
-version-output contents are defined in [SPEC.md](SPEC.md).
+version-output contents are defined in [SPEC.md](../SPEC.md).

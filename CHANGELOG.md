@@ -65,6 +65,9 @@
 
 ### Changed
 
+* Move the developer specification from `docs/` to the project root,
+  update references and source-archive requirements, and distinguish it
+  from user documentation.  Remove its referral from the manual page.
 * Drop the licensing-only checks that expected silence for invocations
   without informational options, which now process files or report
   errors.

@@ -7,7 +7,7 @@ Read the relevant documents before proposing or making changes:
 * [README.md](README.md) introduces the project for users.
 * [leadnum(1)](man/man1/leadnum.1) defines the project's target
   behaviour and requirements, not its current implementation status.
-* [SPEC.md](docs/SPEC.md) is the draft program specification, including
+* [SPEC.md](SPEC.md) is the draft program specification, including
   unresolved decisions.
 * [syntax.md](docs/syntax.md) is authoritative for acceptable filenames
   to rename, number matching, and canonical output.
@@ -28,8 +28,11 @@ Keep the manual page focused on the project's goal and requirements.
 Do not add current implementation or verification status to it.  Put
 availability information in the README and test results in reports.
 
+Keep user reference documents in `docs/` and the developer specification
+in the project-root `SPEC.md`.
+
 Keep implementation constraints, build policies, linking requirements,
-and unresolved design decisions in `docs/SPEC.md`.  Keep contributor and
+and unresolved design decisions in `SPEC.md`.  Keep contributor and
 agent workflow guidance in this file.  Do not add maintainer planning
 or historical-document bookkeeping to the user-facing README.
 
@@ -75,12 +78,12 @@ changes are not.  Keep commit-message attribution separate.
 Use C17.  GNU make is primarily assumed, but the Makefile must also work
 with BSD make and must use only POSIX make features.  Do not use GNU
 make or BSD make extensions.  Do not introduce CMake, Autoconf, or
-Automake.  Consult `docs/SPEC.md` for platform, compiler,
+Automake.  Consult `SPEC.md` for platform, compiler,
 static-linking, and deliverable requirements.
 
 Use MSYS2 as the build environment for native Windows executables,
 not as a separate runtime target.  Follow the toolchain and
-architecture assignments in `docs/SPEC.md`.  Native executables
+architecture assignments in `SPEC.md`.  Native executables
 must not depend on `msys-2.0.dll` or `cygwin1.dll`.
 
 Program-generated messages must be in English regardless of the user or
@@ -107,7 +110,7 @@ distributions with kernel 4.18 or later: RHEL 8 or later, Debian 11
 or later, Ubuntu 22.04 or later, Arch Linux, and their descendants.
 Support Debian and Arch Linux families with or without systemd; do
 not introduce a systemd dependency.  Follow the architecture coverage
-and compiler-version policy in `docs/SPEC.md`; official Arch Linux
+and compiler-version policy in `SPEC.md`; official Arch Linux
 coverage is x86_64, with alternate-init support referring to
 derivatives.  Consult the specification's open packaging decisions
 before choosing platform runtime dependencies.
@@ -115,7 +118,7 @@ before choosing platform runtime dependencies.
 Read and follow the [suckless coding style][coding-style] when writing
 or modifying source code and tests.  Apply the project-specific
 language and portability precedence in
-[SPEC.md](docs/SPEC.md#coding-standard):
+[SPEC.md](SPEC.md#coding-standard):
 use C17 and do not assume POSIX facilities on every target.
 Use lower-case `snake_case` for project-defined C identifiers and
 upper-case `SNAKE_CASE` for macros, as specified there.  Preserve

@@ -2,19 +2,19 @@
 
 ## Status and scope
 
-This draft specification records requirements.  It does not treat
-unanswered questions as settled design decisions.
+This draft specification records requirements for developers.  It does
+not treat unanswered questions as settled design decisions.
 
 The `leadnum` command-line tool renames files by converting the leading
 numeric part of their filenames into a canonical format.
 It does not modify file contents.
 
-[Number syntax](syntax.md) is authoritative for acceptable filenames to
-rename, number matching, and canonical output.  The canonical filename
-consists of a canonical numeric form, one space (U+0020), and the
-unchanged remainder of the filename.  That numeric form uses unpadded
-ASCII digits for each digit run and retains ASCII decimal full stops
-and range hyphens.
+[Number syntax](docs/syntax.md) is authoritative for acceptable
+filenames to rename, number matching, and canonical output.
+The canonical filename consists of a canonical numeric form, one space
+(U+0020), and the unchanged remainder of the filename.
+That numeric form uses unpadded ASCII digits for each digit run and
+retains ASCII decimal full stops and range hyphens.
 
 For example:
 
@@ -203,7 +203,7 @@ including its 72-character prose limit rather than the coding guide's
 79-character source-code limit.
 
 [style]: https://suckless.org/coding_style/
-[doc-style]: ../.agents/skills/document-standards/SKILL.md
+[doc-style]: .agents/skills/document-standards/SKILL.md
 
 ## Intended platform support
 
@@ -433,7 +433,8 @@ not unrelated working-tree files.  Include:
 * The Makefile, program sources and headers, and required generators.
 * Tests and fixtures, and the vendored MinUnit header and provenance.
 * Manual source and the formatted plain-text manual.
-* `README.md`, `LICENSE.txt`, and the project documentation in `docs/`.
+* `README.md`, `LICENSE.txt`, `SPEC.md`, and the user documentation in
+  `docs/`.
 * `AGENTS.md` and its referenced local skills.
 * Generated source required for an ordinary offline build.
 * `DISTFILES`, `VERSION`, and `RELEASE-EPOCH`.
@@ -933,9 +934,10 @@ Examples of the approved diagnostic structure are:
     leadnum: WARN: Skipping "3 notes.txt": Already in canonical form.
 
 Use the exact templates, cause descriptions, and diagnostic-selection
-rules in the [diagnostic catalogue](diagnostics.md).  That catalogue
-is incorporated into this specification.  Do not append help hints,
-summaries, native message text, or extra punctuation to its templates.
+rules in the [diagnostic catalogue](docs/diagnostics.md).
+That catalogue is incorporated into this specification.
+Do not append help hints, summaries, native message text, or extra
+punctuation to its templates.
 
 ### Output failures
 
@@ -1134,7 +1136,7 @@ when the output is successfully written and flushed:
 * `-L`, `--licence`, `--license`: licensing text.
 
 Base the help text on the `SYNOPSIS` section of the
-[leadnum(1) manual page](../man/man1/leadnum.1), and keep its
+[leadnum(1) manual page](man/man1/leadnum.1), and keep its
 invocation forms in sync with that section.  Print the same help
 text for all three aliases and when invoked without arguments.
 
@@ -1230,7 +1232,7 @@ The 1024-entry limit still applies.
 ## Licensing
 
 The program is provided under the 2-Clause BSD license in
-[LICENSE.txt](../LICENSE.txt).  The supplied copyright notice is
+[LICENSE.txt](LICENSE.txt).  The supplied copyright notice is
 Copyright (c) 2026 Upperstream.  Retain the supplied plain-text licence
 as the authoritative licensing text.
 

@@ -2,7 +2,7 @@
 
 These items were identified during the design-readiness review.  Resolve
 behavioural decisions with the project owner before implementing the
-affected functionality.  Keep settled requirements in `docs/SPEC.md` and
+affected functionality.  Keep settled requirements in `SPEC.md` and
 `docs/syntax.md` authoritative when closing these items.
 
 ## Number matching and canonical output
@@ -55,7 +55,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
 
 * [x] Define the exact operating-system, architecture, compiler, and C
   runtime combinations that constitute the initial support matrix.
-  The authoritative matrix is in `docs/SPEC.md`.  Windows requires
+  The authoritative matrix is in `SPEC.md`.  Windows requires
   version 1809 or later of Windows 10.  Use BSD base compilers and
   C17-capable versions of the named toolchains elsewhere; record
   exact compiler, SDK, and runtime-library versions with each verified
@@ -73,7 +73,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
 * [x] Define the native Windows build environment in which POSIX make is
   expected to run.
   Use MSYS2 shell, make, and build utilities with UCRT64, CLANG64,
-  and CLANGARM64 native toolchains as specified in `docs/SPEC.md`.
+  and CLANGARM64 native toolchains as specified in `SPEC.md`.
   MSYS2 is not a separate runtime target; the native executable must
   not require `msys-2.0.dll`.
 * [ ] Verify that destination-symbolic-link replacement can be
@@ -153,7 +153,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
   `38` (`ENAMETOOLONG`) wherever those causes occur.  Unmapped causes
   use `1` with the actual cause identified in the diagnostic.  A
   missing final destination is not an error.  The authoritative
-  status table and continuation rules are in `docs/SPEC.md`.
+  status table and continuation rules are in `SPEC.md`.
 * [x] Define the exact diagnostic text for every warning and error.
   Use fixed English templates and British-English cause descriptions,
   with quoted user input.  Malformed list records identify their
@@ -161,7 +161,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
   Unmapped native errors include the original numeric code and the
   symbolic name when available.  The input, processing, and skip
   catalogue and diagnostic-selection rules are settled in
-  `docs/diagnostics.md`, incorporated into `docs/SPEC.md`.
+  `docs/diagnostics.md`, incorporated into `SPEC.md`.
   This includes first-syntax-error reporting, status `22` for arguments
   without an input selection, validation-check precedence, and one
   skip warning per entry.  Output writes and flushes are checked;
@@ -175,7 +175,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
   after successful writes and flush.
 * [x] Define how quotes, control characters, invalid filename bytes, and
   other ambiguous pathname content are escaped in output.
-  Use the quoted representation in `docs/SPEC.md` for diagnostics and
+  Use the quoted representation in `SPEC.md` for diagnostics and
   verbose output.  Preserve ordinary UTF-8 text; escape quotes,
   backslashes, controls, format characters, line separators, invalid
   bytes, and unpaired surrogates.  Each diagnostic occupies one line.
@@ -183,7 +183,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
   contents.
   The help text for `-h`, `-H`, and `--help` is based on the
   `SYNOPSIS` section of `man/man1/leadnum.1`, as specified in
-  `docs/SPEC.md`, which defines its exact wording and layout.
+  `SPEC.md`, which defines its exact wording and layout.
   Version output is `leadnum ` followed by the embedded version and
   one line feed.  Keep the current version at `0.0.1` until explicitly
   requested otherwise.  Future version numbering remains open.
@@ -194,7 +194,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
   commands.
   Use `make` for help and the `build`, `test-unit`,
   `test-integration`, `test`, `man`, `install`, `clean`, and `dist`
-  targets as specified in `docs/SPEC.md`.
+  targets as specified in `SPEC.md`.
   Build, test, and installation are offline.  Support command-line
   compiler and flag overrides without silently removing required C17
   or platform-linking settings.  Mandoc is required for manual
@@ -204,7 +204,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
 * [x] Define the installation prefix and all predefined installation
   locations.
   Use `PREFIX=/usr/local` with overridable `BINDIR`, `DATADIR`,
-  `MANDIR`, and `DOCDIR` defaults as specified in `docs/SPEC.md`.
+  `MANDIR`, and `DOCDIR` defaults as specified in `SPEC.md`.
   Install the executable, manual source, formatted manual, README,
   and licensing text.  Support an empty-by-default `DESTDIR` for
   staging only.  Create directories and use modes `755` and `644`
@@ -218,7 +218,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
   reproducibility requirements.
   Use `leadnum-<version>.tar.gz` with one matching top-level directory
   and an explicit, version-controlled manifest.  The inclusion and
-  exclusion rules are settled in `docs/SPEC.md`, including generated
+  exclusion rules are settled in `SPEC.md`, including generated
   source needed for offline builds.  Normalise ordering and metadata,
   suppress variable gzip headers, and include the release timestamp.
   Require byte-identical archives for identical release inputs and
@@ -246,7 +246,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
   Require target-system tests, dependency audits, and minimum-runtime
   testing before compatibility claims.  Package the executable,
   documentation, and build report using the binary-archive naming
-  contract in `docs/SPEC.md`.  Publish `SHA256SUMS`, verify uploaded
+  contract in `SPEC.md`.  Publish `SHA256SUMS`, verify uploaded
   assets, and require a new release identifier for corrections.
   Release execution, signing policy, and publishing automation remain
   outstanding; the exact source manifest and Makefile remain open.
@@ -265,8 +265,8 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
   on `test-unit`, `test-integration` depends on `build`, and `test`
   runs both.
 * [ ] Decide how the integration tests cover fixtures that POSIX
-  utilities cannot create or inspect, as listed in `docs/SPEC.md`.
-* [ ] Complete the POSIX Makefile targets required by `docs/SPEC.md`.
+  utilities cannot create or inspect, as listed in `SPEC.md`.
+* [ ] Complete the POSIX Makefile targets required by `SPEC.md`.
   Include the approved `man` target.  Exercise the build and test
   targets and verify GNU make and BSD make compatibility before
   treating the command contract as implemented.
@@ -282,7 +282,7 @@ affected functionality.  Keep settled requirements in `docs/SPEC.md` and
   The current statement now distinguishes the tracked project from
   experimental licensing-text generation.  Acceptance or removal of
   that untracked work remains pending.
-* [x] Keep low-level implementation and build policy in `docs/SPEC.md`
+* [x] Keep low-level implementation and build policy in `SPEC.md`
   rather than duplicating it in the user-facing `README.md`.
 * [x] Recheck relative links, line wrapping, manual-page formatting,
   and consistency among the README, specification, syntax document, and
