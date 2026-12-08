@@ -4,6 +4,9 @@
 
 ### Added
 
+* Add a feature-request ticket for `make install`, covering installation
+  directories, stripped binaries, user documentation, manual-page
+  database updates and unresolved packaging decisions.
 * Add a feature-request ticket for `-n` and `--dry-run` previews of
   positional and list-file renames, using the verbose output format
   with `rename:` instead of `renamed:`.
