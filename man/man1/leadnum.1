@@ -6,11 +6,11 @@
 .Nd normalise leading numeric filename components
 .Sh SYNOPSIS
 .Nm
-.Op Fl kv
+.Op Fl knv
 .Op Cm --
 .Ar file ...
 .Nm
-.Op Fl kv
+.Op Fl knv
 .Fl f Ar list
 .Nm
 .Op Fl hHLV
@@ -123,6 +123,14 @@ The final status is the status of the first error encountered.
 The entry-list limit, invalid list-file pathname encoding, list-file
 open or read failure, output-write or output-flush failure, and any
 allocation failure cannot be continued.
+.It Fl n , Fl -dry-run
+Preview renames without performing them.  Print each proposed rename
+to standard output in the form described in the
+.Sx OUTPUT section, replacing
+.Ql renamed
+with
+.Ql rename .
+No file is renamed, created, overwritten or deleted.
 .It Fl L , Fl -licence , Fl -license
 Print licensing text and exit with status 0.
 .It Fl V , Fl -version
@@ -503,6 +511,16 @@ one line is written to standard output for each completed rename:
 .Bd -literal -offset indent
 renamed: "old" -> "new"
 .Ed
+With
+.Fl n
+or
+.Fl -dry-run ,
+one line is written to standard output for each proposed rename in
+the same form, replacing
+.Ql renamed
+with
+.Ql rename .
+No file is renamed, created, overwritten or deleted.
 Skipped files do not produce this line.
 They still produce their required warnings, regardless of verbose mode.
 No other successful-operation output is produced.
@@ -687,6 +705,11 @@ leadnum --file=filenames.txt
 Read a filename list from standard input:
 .Bd -literal -offset indent
 leadnum -f -
+.Ed
+.Pp
+Preview renames without performing them:
+.Bd -literal -offset indent
+leadnum -n '03.report.txt'
 .Ed
 .Pp
 Process regular files below a directory with

@@ -43,8 +43,8 @@ work=$(CDPATH='' cd -P "$work" && pwd) || exit 1
 printf '%s\n' 'leadnum 0.0.1' > "$work/version"
 printf '%s\n' \
 	'Usage:' \
-	'leadnum [-k] [-v] [--] file ...' \
-	'leadnum [-k] [-v] -f list' \
+	'leadnum [-k] [-n] [-v] [--] file ...' \
+	'leadnum [-k] [-n] [-v] -f list' \
 	'leadnum [-h] [-H] [-L] [-V]' > "$work/help"
 cp "$root/LICENSE.txt" "$work/license"
 : > "$work/empty"

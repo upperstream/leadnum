@@ -32,6 +32,7 @@ struct options {
 	int version;
 	int license;
 	int verbose;
+	int dry_run;
 	int files;
 	int error;
 	const char *argument;
@@ -51,8 +52,8 @@ extern const char *license;
 
 static const char help[] =
 	"Usage:\n"
-	"leadnum [-k] [-v] [--] file ...\n"
-	"leadnum [-k] [-v] -f list\n"
+	"leadnum [-k] [-n] [-v] [--] file ...\n"
+	"leadnum [-k] [-n] [-v] -f list\n"
 	"leadnum [-h] [-H] [-L] [-V]\n";
 
 static const struct {
@@ -295,6 +296,8 @@ set_option(struct options *o, int c)
 		o->license = 1;
 	else if (c == 'v')
 		o->verbose = 1;
+	else if (c == 'n')
+		o->dry_run = 1;
 	else if (c == 'f')
 		o->files++;
 }
@@ -308,6 +311,7 @@ long_option(struct options *o, const char *arg)
 	} long_options[] = {
 		{ "file", 'f' },
 		{ "keep-going", 'k' },
+		{ "dry-run", 'n' },
 		{ "verbose", 'v' },
 		{ "help", 'h' },
 		{ "version", 'V' },
@@ -346,7 +350,7 @@ short_error(struct options *o, const char *arg)
 
 	if (o->error)
 		return;
-	for (p = arg + 1; *p && strchr("hHkLvV", *p); p++)
+	for (p = arg + 1; *p && strchr("hHknLvV", *p); p++)
 		;
 	if (!*p)
 		return;
@@ -355,6 +359,20 @@ short_error(struct options *o, const char *arg)
 	set_error(o, CLI_SHORT, arg);
 	o->flag = p;
 	o->flag_len = len;
+}
+
+static int
+print_dry_run(const struct entry *e, const char *shown)
+{
+	if (fputs("rename: ", stdout) == EOF ||
+	    put_quoted(e->arg, strlen(e->arg), stdout) == EOF ||
+	    fputs(" -> ", stdout) == EOF ||
+	    put_quoted(shown, strlen(shown), stdout) == EOF ||
+	    putc('\n', stdout) == EOF)
+		return output_error("write", errno);
+	if (fflush(stdout) == EOF)
+		return output_error("flush", errno);
+	return 0;
 }
 
 /*
@@ -384,7 +402,7 @@ parse(int argc, char *argv[], struct options *o)
 		/* Scan only this cluster and a possible -f value, never
 		 * letting getopt advance to or permute a positional token. */
 		while (optind == i) {
-			c = getopt(i + 1 + (i + 1 < argc), argv, ":f:hHkLvV");
+			c = getopt(i + 1 + (i + 1 < argc), argv, ":f:hHkLnVv");
 			if (c == -1)
 				break;
 			if (c == '?')
@@ -511,7 +529,7 @@ rename_entry(const struct entry *e, const char *target, const char *shown)
 }
 
 static int
-process_entry(const struct entry *e, int verbose)
+process_entry(const struct entry *e, int verbose, int dry_run)
 {
 	char *name = NULL;
 	char *target = NULL;
@@ -552,6 +570,8 @@ process_entry(const struct entry *e, int verbose)
 		strcpy(target + e->base_offset, name);
 		memcpy(shown, e->arg, dir_len);
 		strcpy(shown + dir_len, name);
+		if (dry_run)
+			return print_dry_run(e, shown);
 		status = rename_entry(e, target, shown);
 		if (!status && verbose)
 			status = print_rename(e, shown);
@@ -563,7 +583,7 @@ process_entry(const struct entry *e, int verbose)
 }
 
 static int
-process(char *args[], size_t n, int verbose)
+process(char *args[], size_t n, int verbose, int dry_run)
 {
 	struct entry *entries;
 	size_t i, j;
@@ -598,7 +618,7 @@ process(char *args[], size_t n, int verbose)
 		}
 		n = j;
 		for (i = 0; i < n && !status; i++)
-			status = process_entry(&entries[i], verbose);
+			status = process_entry(&entries[i], verbose, dry_run);
 	}
 	for (i = 0; i < n; i++)
 		free(entries[i].path);
@@ -638,5 +658,5 @@ main(int argc, char *argv[])
 		    "No filenames or filename list specified.");
 	if (o.files)
 		return 0;
-	return process(argv + first, count, o.verbose);
+	return process(argv + first, count, o.verbose, o.dry_run);
 }

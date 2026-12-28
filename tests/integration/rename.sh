@@ -1468,6 +1468,22 @@ verbose_escape_case U+2028 "$line_sep" '\u{2028}'
 verbose_escape_case U+2029 "$para_sep" '\u{2029}'
 verbose_escape_case 'ordinary Unicode' "$kana_note" "$kana_note"
 
+# Dry-run: preview without renaming, using rename: prefix.
+dry_run_case()
+{
+	begin "$1"
+	make_file "$2"
+	printf 'rename: "%s" -> "%s"\n' "$2" "$3" >> "$work/expected-stdout"
+	run 0 "$4" "$2"
+	expect_tree "$2"
+	expect_file "$2"
+	finish
+}
+dry_run_case 'A -n preview leaves the file unchanged' '03.report.txt' '3 report.txt' -n
+dry_run_case 'A --dry-run preview leaves the file unchanged' '03.report.txt' '3 report.txt' --dry-run
+dry_run_case 'A -nv preview uses rename prefix' '03.report.txt' '3 report.txt' -nv
+dry_run_case 'A --dry-run --verbose preview uses rename prefix' '03.report.txt' '3 report.txt' --dry-run --verbose
+
 # Command-line syntax errors.
 cli_case 'An unrecognised long option' 255 \
 	'Unrecognised option "--bogus".' --bogus

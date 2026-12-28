@@ -42,8 +42,8 @@ work=$(CDPATH='' cd -P "$work" && pwd) || exit 1
 
 printf '%s\n' \
 	'Usage:' \
-	'leadnum [-k] [-v] [--] file ...' \
-	'leadnum [-k] [-v] -f list' \
+	'leadnum [-k] [-n] [-v] [--] file ...' \
+	'leadnum [-k] [-n] [-v] -f list' \
 	'leadnum [-h] [-H] [-L] [-V]' > "$work/help"
 cp "$root/LICENSE.txt" "$work/license"
 : > "$work/empty"
@@ -130,6 +130,8 @@ help_case 'A repeated mixed pair of aliases prints the text once' \
 
 help_case '-vh prints the help text' -vh
 help_case '-hv prints the help text' -hv
+help_case '-nH prints the help text' -nH
+help_case '-Hn prints the help text' -Hn
 help_case '-H -h prints the help text' -H -h
 
 for option in -h -H --help; do

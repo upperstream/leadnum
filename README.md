@@ -28,7 +28,8 @@ licence unless help or version output takes precedence.
 Positional filenames (`leadnum [--] file ...`) are renamed as
 described below on POSIX systems, and invalid options and selection
 conflicts are reported.  Use `-v` or `--verbose` before the filenames
-to print each completed rename.  The `-k` option is accepted but does
+to print each completed rename.  Use `-n` or `--dry-run` before the
+filenames to preview renames without performing them.  The `-k` option is accepted but does
 not yet change processing.  Filename lists selected with `-f` are not
 yet read: such an invocation prints nothing and returns status `0`.
 Native Windows support and installation are not yet available.  The
@@ -81,6 +82,7 @@ deduplication.
 ### Command-line options
 
 * `-f`, `--file=FILE`: read filenames from `FILE` (or `-` for stdin).
+* `-n`, `--dry-run`: preview renames without performing them.
 * `-k`, `--keep-going`: continue processing after non-fatal entry
   errors.
 * `-v`, `--verbose`: print each completed rename to standard output.
@@ -139,6 +141,12 @@ standard output:
 
     renamed: "old" -> "new"
 
+With `-n` or `--dry-run`, each proposed rename prints one line to
+standard output in the same form, replacing `renamed` with `rename`:
+
+    rename: "old" -> "new"
+
+No file is renamed, created, overwritten or deleted in dry-run mode.
 Skipped files do not produce this line.
 
 ### Diagnostics and exit statuses

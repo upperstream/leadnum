@@ -867,7 +867,13 @@ rename:
 
     renamed: "old" -> "new"
 
-Here, `old` is the pathname as supplied by the user.  After
+With `-n` or `--dry-run`, print one line to standard output for each
+proposed rename in the same form, replacing `renamed` with `rename`:
+
+    rename: "old" -> "new"
+
+No file is renamed, created, overwritten or deleted in dry-run mode.
+Skipped files do not produce this line.  Here, `old` is the pathname as supplied by the user.  After
 deduplication, that is the first-seen spelling of the surviving
 entry.  The `new` pathname retains that directory spelling and
 replaces only the final filename with its canonical form.
@@ -1144,8 +1150,8 @@ Print this exact text to standard output, with one line feed after
 each line, including the last, and no additional text:
 
     Usage:
-    leadnum [-k] [-v] [--] file ...
-    leadnum [-k] [-v] -f list
+    leadnum [-k] [-n] [-v] [--] file ...
+    leadnum [-k] [-n] [-v] -f list
     leadnum [-h] [-H] [-L] [-V]
 
 For `-V` and `--version`, print `leadnum ` followed by the embedded

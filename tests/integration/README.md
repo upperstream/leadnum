@@ -102,7 +102,7 @@ apply as for the licensing suite.  The script must run under `dash` and
 other POSIX shells.  Non-ASCII and invalid filenames are created with
 octal escapes, so the script itself is plain ASCII.
 
-The 309 cases cover `leadnum [-v] [--] file ...`, including:
+The 313 cases cover `leadnum [-v] [--] file ...`, including:
 
 * Renames for each accepted number form in the
   [syntax rules](../../docs/syntax.md): ASCII and fullwidth digits,

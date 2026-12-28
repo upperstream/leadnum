@@ -212,8 +212,8 @@ done
 if [ "$selection" = --licensing-only ]; then
 	printf '%s\n' \
 		'Usage:' \
-		'leadnum [-k] [-v] [--] file ...' \
-		'leadnum [-k] [-v] -f list' \
+		'leadnum [-k] [-n] [-v] [--] file ...' \
+		'leadnum [-k] [-n] [-v] -f list' \
 		'leadnum [-h] [-H] [-L] [-V]' > "$work/help"
 
 	silent_case 'An attached missing list is not opened' -fmissing-list
