@@ -46,6 +46,13 @@ it is `cc`.
 Override it with a make command-line assignment such as
 `make build CC=musl-gcc`.  Use `make clean` to remove the executable.
 Invocation of `make` without a target prints the available targets.
+Install a built executable with `make install`.  It does not depend
+on `build` or `test`; if the executable is missing or out of date,
+it fails and tells the user to run `make build` first.  Use
+`PREFIX`, `BINDIR`, `DATADIR`, `MANDIR`, and `DOCDIR` on the make
+command line to choose destinations; by default the executable goes
+to `/usr/local/bin`, the manual to `/usr/local/share/man/man1`,
+and documentation to `/usr/local/share/doc/leadnum`.
 
 A continuous integration workflow automatically builds and tests the
 executable on push events, running on Ubuntu and macOS runners.

@@ -4,6 +4,11 @@
 
 ### Added
 
+* Add `make install` with `PREFIX`, `BINDIR`, `DATADIR`, `MANDIR`,
+  `DOCDIR`, and `DESTDIR` defaults, missing and out-of-date checks,
+  stripped installed binaries, flat user documentation, and
+  manual-page database updates via `tools/mandbwrapper.sh`.
+
 * Add a feature-request ticket for `make install`, covering installation
   directories, stripped binaries, user documentation, manual-page
   database updates and unresolved packaging decisions.

@@ -160,10 +160,18 @@ Allow each directory variable to be overridden on the make command
 line.  Install the following artifacts:
 
 * The executable in `$(BINDIR)`, named `leadnum` or `leadnum.exe` on
-  Windows targets, including Cygwin.
-* The mandoc source as `$(MANDIR)/man1/leadnum.1`.
+  Windows targets, including Cygwin.  Strip the installed copy only;
+  leave the built executable in the source tree unchanged.
+* The mandoc source as `$(MANDIR)/man1/leadnum.1`.  Update the
+  manual-page database after installing the manual, unless
+  `DESTDIR` is set.  Try `mandb`, `makewhatis`,
+  `/usr/libexec/makewhatis`, and `makemandb` in that order until one
+  succeeds; warn and continue if none exists or all attempts fail.
 * The formatted plain-text manual as `$(DOCDIR)/leadnum.1.txt`, with
-  `README.md` and `LICENSE.txt` also in `$(DOCDIR)`.
+  `README.md`, `LICENSE.txt`, and every file in `docs/` also in
+  `$(DOCDIR)` directly, without a `docs/` subdirectory.  For
+  example, `docs/diagnostics.md` installs as
+  `$(DOCDIR)/diagnostics.md`.  Preserve documentation contents.
 
 The `DESTDIR` variable is empty by default.  Prepend it to installation
 destinations only, so that packagers can stage a complete installation.
