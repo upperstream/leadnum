@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [v0.1.0][]
 
 ### Added
 
@@ -73,6 +73,10 @@
 
 ### Changed
 
+* Bump the version to `0.1.0`, updating `VERSION` and the generated
+  `src/version.h`, and record the new version in `SPEC.md` and
+  `TODO.md`.
+
 * Move the developer specification from `docs/` to the project root,
   update references and source-archive requirements, and distinguish it
   from user documentation.  Remove its referral from the manual page.
@@ -115,3 +119,5 @@
 * Apply documentation prose and spelling rules to commit-message
   subjects and bodies, with commit structure and attribution kept in
   their respective skills.
+
+[v0.1.0]: https://github.com/upperstream/leadnum/releases/tag/v0.1.0

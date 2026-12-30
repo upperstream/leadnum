@@ -185,7 +185,7 @@ affected functionality.  Keep settled requirements in `SPEC.md` and
   `SYNOPSIS` section of `man/man1/leadnum.1`, as specified in
   `SPEC.md`, which defines its exact wording and layout.
   Version output is `leadnum ` followed by the embedded version and
-  one line feed.  Keep the current version at `0.0.1` until explicitly
+  one line feed.  Keep the current version at `0.1.0` until explicitly
   requested otherwise.  Future version numbering remains open.
 
 ## Build, installation, and distribution

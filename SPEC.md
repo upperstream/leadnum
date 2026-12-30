@@ -457,7 +457,7 @@ placeholder listing and describe it as a complete source distribution.
 ### Release metadata files
 
 Use a top-level plain-text `VERSION` file containing the release
-version on one non-empty line.  The current version is `0.0.1`.
+version on one non-empty line.  The current version is `0.1.0`.
 Do not change it without an explicit request from the project owner.
 The policy for numbering future versions remains a separate decision.
 
@@ -1166,7 +1166,7 @@ For `-V` and `--version`, print `leadnum ` followed by the embedded
 version and one line feed to standard output, with no additional text.
 The current output is:
 
-    leadnum 0.0.1
+    leadnum 0.1.0
 
 Precedence is help, then version, then licence, then normal file
 processing.  Help ignores all other command-line parameters.
